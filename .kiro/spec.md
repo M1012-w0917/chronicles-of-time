@@ -29,3 +29,5 @@ Reveal (hold C): the old city, the small painter at the gate paints this slip, l
 * Colophon lines are DOM text, written when first shown, revealed by a left to right clip-path mask. Reduced motion shows all lines at once with no mask; the 20 px pen shift stays as the `colophon.driftPx` state value.
 * The compare layer cannot hold a fixed opacity: it rewinds progress (td) so it replaces the new paint instead of blending. The ghost city is therefore the old city plane drawn over the new world at globalAlpha 0.25 (`GHOST_ALPHA`). Compare (C) still uses the real rewind.
 * Tests: `tests/run-v3.mjs` (33), `tests/flow-v3.mjs` (48 checks). `window.__slice.advance(ms)` fast forwards the model for tests and screenshots.
+
+Round 7: at 700 px and below the slip lies under the book above the dock and the status line stays visible. While C is held the painter is shown about 4x so his face can be seen. Ending A has its own quiet status line (zh and en), never the red echo. Scars persist in localStorage (`v3ink.scars`).

@@ -16,11 +16,14 @@
   let HAUNT_FIG = { h: 178 }, SEAL_AT = { x: 498, y: 640, s: 64 }; // the seal lands at the old gate's threshold, beside the figure's feet
 
   let saved = store.get('v3ink.settled');
+  let savedScars = JSON.stringify(m.scars);
+  if (!frozen) { try { const sc = JSON.parse(store.get('v3ink.scars') || 'null'); if (sc) { m.scars.seal = !!sc.seal; m.scars.colophon = !!sc.colophon; m.colT = Math.max(0, +sc.col || 0); savedScars = JSON.stringify(m.scars); } } catch (e) { /* ignore */ } }
   // initial state
   if (q.has('t')) m.scrub(parseFloat(q.get('t')));
   else if (q.get('state') === 'new' || (!frozen && store.get('v3ink.settled') === 'new' && !q.has('autoplay'))) m.scrub(1);
   if (q.has('w')) { m.state = 'WRITING'; m.w = parseFloat(q.get('w')); }
   if (q.has('haunt')) m.forceHaunt(parseFloat(q.get('haunt')));
+  if (m.state === 'OLD' && (m.scars.seal || m.scars.colophon)) m.ending = 'B'; // scars restored from an earlier visit
 
   // ---- layout and layers (rebuilt on resize) ----
   let sc = 1, cover = 1, offX = 0, offY = 0, R = 1, SW = 0, SHT = 0, GW = 176, GH = 100;
@@ -131,9 +134,10 @@
   function buildStrike() {
     const w = card.offsetWidth || 130, h = card.offsetHeight || 346;
     strike.width = w; strike.height = h; strikeDrawn = 0;
-    const r = C.rng(8), k = w / 130, pts = [];
-    const x0 = w - 12 - 12.5 * k, ys = [h * 0.07, h * 0.5, h * 0.93, h * 0.45, h * 0.12];
-    ys.forEach((y, i) => pts.push([x0 + (i % 2 ? 11 : -11) * k + (r() - 0.5) * 5, y]));
+    const r = C.rng(8), flat = w > h, k = flat ? 0.8 : w / 130, pts = [];
+    const x0 = w - 12 - 12.5 * k, ys = [0.07, 0.5, 0.93, 0.45, 0.12];
+    if (flat) ys.forEach((f, i) => pts.push([w * (0.04 + 0.92 * f), 24 + (i % 2 ? 5 : -5) + (r() - 0.5) * 3])); // narrow slip: the first row is struck left to right
+    else ys.forEach((f, i) => pts.push([x0 + (i % 2 ? 11 : -11) * k + (r() - 0.5) * 5, h * f]));
     strikeStamps = C.stroke(pts, { w: 14 * k, a: 0.9, dry: 0.2, ta: 0.04, tb: 0.1, bleed: 0.25 }, r);
   }
   function drawStrike(wv) {
@@ -144,7 +148,10 @@
   }
 
   const toScreen = (x, y, dx) => [(offX + (x + (dx || 0)) * cover) / sc, (offY + y * cover) / sc];
+  const narrowMQ = matchMedia('(max-width:700px)');
   function layoutSlip() {
+    if (narrowMQ.matches) { slip.style.left = ''; slip.style.top = ''; slip.style.bottom = Math.round(innerHeight - dock.getBoundingClientRect().top + 8) + 'px'; return; } // under the book, above the dock
+    slip.style.bottom = '';
     const [px, py] = toScreen(W.pen.x, W.pen.y);
     slip.style.left = px + 'px'; slip.style.top = Math.max(86, py - 130) + 'px';
   }
@@ -183,9 +190,10 @@
     SCRUB: { zh: '介于两幅画之间。', en: 'Between the two paintings.' },
     COMPARE: { zh: '对照中：这是改写之前的城。', en: 'Comparing: this is the city before the rewrite.' },
   };
-  STATUS.SIGNING = STATUS.WRITING; STATUS.SIGNED = STATUS.ENDED = STATUS.HAUNT;
+  STATUS.SIGNING = STATUS.WRITING;
+  STATUS.SIGNED = STATUS.ENDED = { zh: '观者已署。画面安静，不再动。', en: 'Signed. The picture is quiet now.' }; // ending A: calm, not the red echo
   function setStatus() {
-    const s = m.compare ? STATUS.COMPARE : m.state === 'NEW' && m.haunt > 0.95 && C.hauntState(m.haunt).margin ? STATUS.HAUNT : STATUS[m.state];
+    const s = m.compare ? STATUS.COMPARE : m.signed || m.state === 'SIGNED' || m.state === 'ENDED' ? STATUS.SIGNED : m.state === 'NEW' && m.haunt > 0.95 && C.hauntState(m.haunt).margin ? STATUS.HAUNT : STATUS[m.state];
     $('statusZh').textContent = s.zh; $('statusEn').textContent = s.en;
     $('compareBtn').setAttribute('aria-pressed', String(m.compare));
     $('reduceBtn').setAttribute('aria-pressed', String(m.reduced));
@@ -215,6 +223,7 @@
     if (m.state === 'OLD' && td === 0 && m.c === 0 && tmax > 0 && m.w === 0) resetNew();
     if (m.settled !== saved && (m.state === 'OLD' || m.state === 'NEW')) { saved = m.settled; store.set('v3ink.settled', saved); }
 
+    { const sj = JSON.stringify(m.scars); if (sj !== savedScars) { savedScars = sj; store.set('v3ink.scars', JSON.stringify(Object.assign({ col: m.colT }, m.scars))); } } // scars are the price of a rewrite and outlive a reload
     hv = C.hauntState(m.haunt); hvis = C.smooth((td - 0.92) / 0.08);
     const reduced = m.reduced;
     if (!reduced) {
@@ -247,10 +256,12 @@
     return scar > h ? { a: scar, k: 1 } : { a: h, k: hv.seal };
   }
   // the tiny painter belongs to the old city: washed away by the same front, and seen again (head bowed, then raised) while C is held
+  const SCRIBE_ZOOM = 4;
   function scribeState(td) {
     const alpha = 1 - C.reveal(td, C.arrival(2, C.SCRIBE.x, C.SCRIBE.y), 0.1);
     const look = m.reduced ? (m.c >= 1 ? 1 : 0) : C.smooth((lookT - 500) / 700);
-    return { alpha, look };
+    const scale = m.reduced ? (m.c >= 1 ? SCRIBE_ZOOM : 1) : 1 + (SCRIBE_ZOOM - 1) * C.smooth(m.c); // while C is held he is drawn large, anchored at his feet, so the face and brush can be read
+    return { alpha, look, scale };
   }
   function drawPlane(img, dx) {
     sctx.setTransform(cover, 0, 0, cover, offX + dx * cover, offY + dx * 0.4 * cover);
@@ -262,7 +273,7 @@
     for (let p = 0; p < C.PLANES; p++) {
       if (planes[p].base) drawPlane(planes[p].base, offs[p]);
       drawPlane(planeImage(p, td), offs[p]);
-      if (p === 2) { const sb = scribeState(td); if (sb.alpha > 0.01) { sctx.setTransform(cover, 0, 0, cover, offX + offs[2] * cover, offY + offs[2] * 0.4 * cover); P.paintScribe(sctx, C.SCRIBE, sb.look, sb.alpha); } }
+      if (p === 2) { const sb = scribeState(td); if (sb.alpha > 0.01) { sctx.setTransform(cover, 0, 0, cover, offX + offs[2] * cover, offY + offs[2] * 0.4 * cover); P.paintScribe(sctx, Object.assign({}, C.SCRIBE, { h: C.SCRIBE.h * sb.scale }), sb.look, sb.alpha); } }
       if (p < 4) { // drifting mist between planes, thickest while the old city dissolves
         const sp = [14, 22, 34, 50][p], mx = reduced || mistHeld ? 0 : (clock / 1000 * sp * (0.4 + 0.6 * C.smooth(td * 3))) % W.w, cy = [430, 560, 690, 800][p];
         sctx.globalAlpha = mistA[p];
@@ -336,12 +347,13 @@
     slip.style.setProperty('--sa', Math.max(struck, 0).toFixed(3));
     slip.style.setProperty('--old', (1 - 0.82 * struck * C.smooth(0.2 + 0.8 * v.w)).toFixed(3));
     slip.style.setProperty('--r', C.smooth((v.td - 0.04) / 0.3).toFixed(3));
-    const echo = hv.margin * hvis > 0.5;
+    const echo = hv.margin * hvis > 0.5 && !m.signed; // after signing the picture is quiet: no red echo
     if (echo !== lastEcho) { lastEcho = echo; setStatus(); }
     slip.dataset.echo = dock.dataset.echo = String(echo);
     slip.dataset.signed = String(m.signed);
     if (m.state !== lastStateSeen) { lastStateSeen = m.state; setStatus(); } // the status line follows every state change, e.g. UNDOING to OLD
     syncColophon();
+    if (narrowMQ.matches) layoutSlip(); // the dock wraps and its status line changes height
     const sv = sealView(v.td), sa = sv.a, sEl = $('sealText'), sPx = SEAL_AT.s * (1 + 0.45 * (1 - sv.k)) * cover / sc;
     sEl.style.opacity = (0.93 * sa).toFixed(3);
     sEl.style.transform = 'translate(' + ((offX + (SEAL_AT.x + offs[2]) * cover) / sc).toFixed(1) + 'px,' + ((offY + (SEAL_AT.y + offs[2] * 0.4) * cover) / sc).toFixed(1) + 'px) translate(-50%,-50%) rotate(-0.15rad) scale(' + (sPx / 64).toFixed(3) + ')';
@@ -394,7 +406,7 @@
         state: m.state, settled: m.settled, t: m.t, td: v.td, w: m.w, c: m.c, haunt: m.haunt, reduced: m.reduced,
         figurePlane: FIGURE_PLANE, heroHeading: hv.heading, figurePos: C.figureAt(m.haunt), vanished: { x: C.VANISHED.x, y: C.VANISHED.y }, seal: hv.seal * hvis, figure: hv.figure * hvis, margin: hv.margin,
         painted: cursor, totalStamps: NEW.length, tmax, planes: planes.map((_, p) => planeMode(p, v.td)), offsets: offs.slice(), mist: mistA.slice(),
-        scribe: Object.assign({ x: C.SCRIBE.x, y: C.SCRIBE.y }, scribeState(v.td)), inscribed, plateWash: 1 - parseFloat($('plate').style.getPropertyValue('--pn') || '1'),
+        scribe: Object.assign({ x: C.SCRIBE.x, y: C.SCRIBE.y }, scribeState(v.td), { screenH: C.SCRIBE.h * scribeState(v.td).scale * cover / sc }), inscribed, plateWash: 1 - parseFloat($('plate').style.getPropertyValue('--pn') || '1'),
         pathCut: hv.path * hvis, cutShapes: Object.assign({}, P.cutLog), fibre: { seed: 91, dirAt: C.fibreDir(800, 450) },
         foldVisible: foldFlags(),
         colophon: { lines: m.colView(), written: colLines.map((e) => e.firstChild.textContent), done: m.colDone(), drift: m.drift, driftPx: C.DRIFT_PX * m.drift, lastLine: colLines[colLines.length - 1].firstChild.textContent },

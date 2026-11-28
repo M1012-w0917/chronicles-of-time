@@ -184,6 +184,12 @@ async function toNewWorld(c, url, reduced) {
   assert.equal(sg.state, 'ENDED'); assert.equal(sg.sign.ending, 'A'); assert.ok(sg.figureAlpha < 0.01 && sg.haunt === 1, 'the figure has walked into the reeds: ' + sg.figureAlpha); assert.deepEqual(sg.sign.view, { ghost: 1, fill: 1, turn: 1, walk: 1 });
   assert.equal(sg.sign.slipText, '观者署：城在。'); assert.equal(await p2.evaluate(() => document.getElementById('slip').dataset.signed), 'true');
   await p2.keyboard.press('z'); await p2.waitForTimeout(200); assert.equal((await S(p2)).state, 'ENDED'); ok('ending A: figure gone, slip signed, calm, and undo no longer applies');
+  const QZ = '观者已署。画面安静，不再动。', QE = 'Signed. The picture is quiet now.';
+  assert.equal(await p2.textContent('#statusZh'), QZ); assert.equal(await p2.textContent('#statusEn'), QE);
+  assert.ok(!/划去/.test(await p2.textContent('#status')) && !/struck from the record/.test(await p2.textContent('#status')));
+  assert.equal(await p2.getAttribute('#dock', 'data-echo'), 'false'); assert.equal(await p2.getAttribute('#slip', 'data-echo'), 'false');
+  assert.notEqual(await p2.evaluate(() => getComputedStyle(document.getElementById('status')).color), 'rgb(122, 29, 20)'); assert.notEqual(await p2.evaluate(() => getComputedStyle(document.getElementById('status')).fontWeight), '600');
+  ok('ending A: its own quiet status line in both languages, no red echo styling');
   await p2.keyboard.down('c'); await until(p2, () => window.__slice.getState().c === 1 && window.__slice.getState().scribe.look > 0.99); sg = await S(p2);
   assert.equal(sg.sign.ghostAlpha, 0); assert.ok(sg.scribe.alpha > 0.99 && sg.scribe.look > 0.99); assert.equal(await p2.textContent('#plate .zh'), '苇渡图');
   await p2.keyboard.up('c'); await until(p2, () => window.__slice.getState().c === 0); assert.equal((await S(p2)).state, 'ENDED'); ok('hold C after signing: the old city and the painter looking out; release returns to the new history');
@@ -205,6 +211,11 @@ async function toNewWorld(c, url, reduced) {
   tx = await colTexts(p3); assert.deepEqual(tx.map((x) => x[0]), ZH); assert.equal(await p3.getAttribute('#colophon', 'data-kept'), 'true'); assert.equal(eb.colophon.lastLine, '今日观\u3000\u3000'); assert.equal(eb.sign.signed, false);
   ok('ending B: the colophon stays at the paper edge, its last line still empty');
   await p3.keyboard.down('c'); await until(p3, () => window.__slice.getState().c === 1 && window.__slice.getState().scribe.look > 0.99); assert.ok((await S(p3)).scribe.alpha > 0.99); await p3.keyboard.up('c'); ok('compare still shows the painter');
+  await p3.reload(); await p3.waitForFunction(() => window.__slice && window.__slice.getState().totalStamps > 0); await p3.waitForTimeout(500); await adv(p3, 300);
+  const rb = await S(p3);
+  assert.equal(rb.state, 'OLD'); assert.deepEqual(rb.sign.scars, { seal: true, colophon: true }); assert.equal(rb.sign.ending, 'B'); assert.ok(rb.sealOnGate > 0.9);
+  assert.ok(Number(await p3.evaluate(() => getComputedStyle(document.getElementById('sealText')).opacity)) > 0.8); assert.equal(await p3.getAttribute('#colophon', 'data-kept'), 'true'); assert.deepEqual((await colTexts(p3)).map((x) => x[0]), ZH);
+  ok('ending B scars (seal and colophon) survive a reload');
   assert.deepEqual(p3.errs, []); await c3.close();
 
   // scrub and partial undo: the same scars as undo, and only lines the viewer saw
@@ -231,8 +242,48 @@ async function toNewWorld(c, url, reduced) {
   assert.equal(await p4.evaluate(() => getComputedStyle(document.querySelector('#colophon .line')).clipPath), 'none'); assert.equal(await p4.evaluate(() => getComputedStyle(document.getElementById('colophon')).transform), 'none');
   assert.ok(Math.abs(r4.colophon.driftPx - 20) < 0.5); ok('reduced motion: whole colophon shown at once, no mask animation; the 20 px pen shift is a state, not an animation');
   await p4.keyboard.down('Space'); await until(p4, () => window.__slice.getState().sign.signed, 8000); await p4.keyboard.up('Space'); await adv(p4, 2000); await p4.waitForTimeout(300);
-  const e4 = await S(p4); assert.equal(e4.state, 'ENDED'); assert.equal(e4.sign.ending, 'A'); assert.equal(e4.sign.ghostAlpha, 0.25); assert.equal(e4.sign.slipText, '观者署：城在。'); ok('reduced motion: signing reaches ending A in stages');
+  const e4 = await S(p4); assert.equal(e4.state, 'ENDED'); assert.equal(e4.sign.ending, 'A'); assert.equal(e4.sign.ghostAlpha, 0.25); assert.equal(e4.sign.slipText, '观者署：城在。'); assert.equal(await p4.textContent('#statusZh'), QZ); assert.equal(await p4.textContent('#statusEn'), QE); assert.equal(await p4.getAttribute('#dock', 'data-echo'), 'false'); assert.notEqual(await p4.evaluate(() => getComputedStyle(document.getElementById('status')).color), 'rgb(122, 29, 20)');
+  ok('reduced motion: signing reaches ending A in stages');
   assert.deepEqual(p4.errs, []); await c4.close();
+}
+
+// ---- round 7: narrow layout, enlarged painter while comparing ----
+{
+  const inside = (r, vw, vh) => r.left >= 0 && r.right <= vw && r.top >= 0 && r.bottom <= vh;
+  const geo = (p) => p.evaluate(() => { const g = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
+    return { slip: g('slip'), card: g('card'), dock: g('dock'), status: g('status'), zhOld: g('zhOld'), vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, display: getComputedStyle(document.getElementById('status')).display, vis: getComputedStyle(document.getElementById('status')).visibility }; });
+  const nc = await b.newContext({ viewport: { width: 375, height: 700 } });
+  const np = await open(BASE + '?fresh=3', nc); await np.evaluate(() => localStorage.clear()); await np.reload(); await np.waitForFunction(() => window.__slice && window.__slice.getState().totalStamps > 0); await np.waitForTimeout(600);
+  let gm = await geo(np);
+  assert.ok(inside(gm.slip, gm.vw, gm.vh) && inside(gm.card, gm.vw, gm.vh), '375 slip inside viewport: ' + JSON.stringify(gm.slip)); assert.ok(gm.sw <= gm.vw, 'no horizontal scroll');
+  assert.ok(gm.display !== 'none' && gm.vis === 'visible' && gm.status.height > 0 && inside(gm.status, gm.vw, gm.vh), '375 status visible: ' + JSON.stringify(gm.status));
+  assert.ok(gm.slip.bottom <= gm.dock.top + 0.5, 'slip does not overlap dock: ' + JSON.stringify([gm.slip, gm.dock]));
+  assert.ok(gm.zhOld.height < 40 && gm.zhOld.width > 200, 'old sentence is one row at 375: ' + JSON.stringify(gm.zhOld));
+  assert.ok((await np.textContent('#status')).includes('城在。按住空格')); ok('375x700: slip and card inside the viewport above the dock, status visible, one row of text, no horizontal scroll');
+  const cr = gm.card; await np.mouse.move(cr.left + cr.width / 2, cr.top + cr.height / 2); await np.mouse.down(); await np.waitForTimeout(500);
+  assert.equal((await S(np)).state, 'WRITING'); await np.mouse.up(); assert.equal((await S(np)).state, 'OLD'); ok('375: pressing the card starts WRITING, release cancels');
+  await np.keyboard.down('Space'); await until(np, () => window.__slice.getState().state === 'REWRITING'); await np.keyboard.up('Space'); await np.evaluate(() => window.__slice.advance(12000)); await until(np, () => window.__slice.getState().state === 'NEW'); await np.waitForTimeout(400);
+  await np.evaluate(() => window.__slice.advance(2000)); await np.waitForTimeout(2200);
+  gm = await geo(np); assert.ok(inside(gm.slip, gm.vw, gm.vh) && gm.slip.bottom <= gm.dock.top + 0.5 && gm.zhOld.height < 40, 'new slip with margin note still fits: ' + JSON.stringify(gm));
+  await np.setViewportSize({ width: 320, height: 640 }); await np.waitForTimeout(600); gm = await geo(np);
+  assert.ok(inside(gm.slip, gm.vw, gm.vh) && gm.sw <= gm.vw && gm.slip.bottom <= gm.dock.top + 0.5, '320 wide: ' + JSON.stringify(gm));
+  ok('slip stays in the viewport after the rewrite (with the margin note) and at 320 wide');
+  assert.deepEqual(np.errs, []); await nc.close();
+
+  const dc = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const dp = await open(BASE + '?fresh=4', dc); await dp.evaluate(() => localStorage.clear()); await dp.reload(); await dp.waitForFunction(() => window.__slice && window.__slice.getState().totalStamps > 0); await dp.waitForTimeout(500);
+  gm = await geo(dp); assert.ok(gm.zhOld.width < 36 && gm.zhOld.height > 250, '1440: old sentence is a single column: ' + JSON.stringify(gm.zhOld)); assert.ok(gm.zhOld.height <= gm.card.height - 28 + 1);
+  ok('1440: the vertical sentence is one column');
+  await dp.keyboard.down('Space'); await until(dp, () => window.__slice.getState().state === 'REWRITING'); await dp.keyboard.up('Space'); await dp.evaluate(() => window.__slice.advance(12000)); await until(dp, () => window.__slice.getState().state === 'NEW');
+  let sc0 = (await S(dp)).scribe; assert.ok(sc0.scale === 1 && sc0.alpha < 0.01);
+  await dp.keyboard.down('c'); await dp.waitForTimeout(2600); const sc1 = (await S(dp)).scribe;
+  assert.ok(sc1.look > 0.95 && sc1.scale >= 3 && sc1.alpha > 0.99 && sc1.screenH > 40, 'painter enlarged and looking up while C is held: ' + JSON.stringify(sc1));
+  await dp.keyboard.up('c'); await until(dp, () => window.__slice.getState().c === 0); await dp.waitForTimeout(300); const sc2 = (await S(dp)).scribe; assert.ok(sc2.scale === 1 && sc2.look === 0, JSON.stringify(sc2));
+  ok('hold C: the painter is drawn about 4x (over 40 px tall at 1440) with his head raised; release returns him to size');
+  assert.deepEqual(dp.errs, []); await dc.close();
+  const qc = await b.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const qp = await toNewWorld(qc, BASE + '?fresh=5'); await qp.keyboard.down('c'); await until(qp, () => window.__slice.getState().c === 1); await qp.waitForTimeout(300);
+  const sq = (await S(qp)).scribe; assert.ok(sq.scale >= 3 && sq.look > 0.95, JSON.stringify(sq)); await qp.keyboard.up('c'); ok('reduced motion: the enlarged painter appears at once'); await qc.close();
 }
 
 // reduced motion

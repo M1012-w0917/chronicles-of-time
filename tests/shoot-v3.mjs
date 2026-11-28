@@ -59,5 +59,27 @@ await pg.evaluate(() => window.__slice.advance(30000)); await pg.waitForTimeout(
 await fresh();
 await pg.evaluate(() => { while (!window.__slice.getState().colophon.done) window.__slice.advance(100); });
 await pg.keyboard.press('z'); await until(() => window.__slice.getState().state === 'OLD'); await pg.waitForTimeout(1200); await shot('v3f-14-ending-b');
+// round 7: narrow first screen, enlarged painter while comparing, the quiet ending A
+{
+  const nctx = await b.newContext({ viewport: { width: 375, height: 700 } }); const np = await nctx.newPage();
+  await np.goto(BASE + '?fresh=1'); await np.evaluate(() => localStorage.clear()); await np.reload(); await np.waitForFunction(() => window.__slice && window.__slice.getState().totalStamps > 0); await np.waitForTimeout(1500);
+  await np.screenshot({ path: 'docs/screenshots/v3g-01-375-first.jpg', ...OPT }); console.log('shot v3g-01-375-first');
+  await np.close(); await nctx.close();
+}
+await pg.setViewportSize({ width: 1440, height: 900 });
+await fresh(); await pg.evaluate(() => window.__slice.advance(3000)); await pg.mouse.move(720, 200);
+await pg.keyboard.down('c'); await until(() => window.__slice.getState().c === 1); await pg.waitForTimeout(2600); await shot('v3g-02-compare'); await pg.keyboard.up('c');
+await until(() => window.__slice.getState().c === 0);
+await pg.evaluate(() => { while (!window.__slice.getState().colophon.done) window.__slice.advance(100); window.__slice.advance(3000); }); await pg.waitForTimeout(800);
+await pg.keyboard.down('Space'); await until(() => window.__slice.getState().sign.signed, 8000); await pg.keyboard.up('Space');
+await pg.evaluate(() => window.__slice.advance(40000)); await pg.waitForTimeout(800); await shot('v3g-03-ending-a');
+{
+  const nctx = await b.newContext({ viewport: { width: 375, height: 700 } }); const np = await nctx.newPage();
+  await np.goto(BASE + '?fresh=1'); await np.evaluate(() => localStorage.clear()); await np.reload(); await np.waitForFunction(() => window.__slice && window.__slice.getState().totalStamps > 0); await np.waitForTimeout(800);
+  await np.keyboard.down('Space'); await np.waitForFunction(() => window.__slice.getState().state === 'REWRITING', null, { timeout: 30000 }); await np.keyboard.up('Space'); await np.evaluate(() => window.__slice.advance(12000));
+  await np.waitForFunction(() => window.__slice.getState().state === 'NEW'); await np.evaluate(() => window.__slice.advance(3000)); await np.waitForTimeout(500);
+  await np.keyboard.down('c'); await np.waitForFunction(() => window.__slice.getState().c === 1); await np.waitForTimeout(2600);
+  await np.screenshot({ path: 'docs/screenshots/v3g-04-375-compare.jpg', ...OPT }); console.log('shot v3g-04-375-compare'); await nctx.close();
+}
 await b.close();
 (await import('node:fs')).rmSync('docs/screenshots/.tmp-old.jpg'); (await import('node:fs')).rmSync('docs/screenshots/.tmp-new.jpg');

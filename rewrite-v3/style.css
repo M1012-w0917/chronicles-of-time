@@ -66,9 +66,9 @@ canvas#ghost.on { opacity: var(--ga, 1); }
 /* the written fact */
 #slip { position: fixed; z-index: 2; width: 220px; transform: translate(-50%, 0); pointer-events: auto; --w: 0; --r: 0; --c: 0; --old: 1; }
 #slip .cord { position: absolute; left: 50%; top: -80px; width: 1px; height: 80px; background: rgba(34,31,28,.5); }
-#slip .card { position: relative; width: 130px; height: 360px; margin: 0 auto; padding: 14px 12px;
+#slip .card { position: relative; width: 130px; height: 372px; margin: 0 auto; padding: 14px 12px;
   background: linear-gradient(rgba(240,232,208,.9), rgba(232,222,196,.9)); border: 1px solid rgba(34,31,28,.4); box-shadow: 0 6px 18px rgba(30,20,10,.32), inset 0 0 14px rgba(120,90,50,.18); cursor: pointer; }
-#slip .zh { margin: 0; height: 100%; writing-mode: vertical-rl; font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-size: 17px; line-height: 1.5; letter-spacing: .04em; color: var(--ink); }
+#slip .zh { margin: 0; height: 100%; writing-mode: vertical-rl; font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-size: 16px; line-height: 1.5; letter-spacing: .04em; white-space: nowrap; color: var(--ink); }
 #slip .zh span { display: block; }
 #zhOld { opacity: var(--old); filter: blur(calc(var(--w) * .6px)); }
 #zhNew { opacity: var(--r); clip-path: inset(0 0 calc((1 - var(--r)) * 100%) 0); }
@@ -84,6 +84,7 @@ canvas#ghost.on { opacity: var(--ga, 1); }
 
 #slip .zh #zhSigned, #slip .en #enSigned { display: none; }
 #slip[data-signed="true"] .zh span:not(#zhSigned), #slip[data-signed="true"] .en p:not(#enSigned) { display: none; }
+#slip[data-signed="true"] #strike { display: none; }
 #slip[data-signed="true"] .zh #zhSigned, #slip[data-signed="true"] .en #enSigned { display: block; }
 
 /* the colophon (题跋): written on the right paper edge, a column per viewing. Each line is revealed left to right by a mask; inks get newer down the column. */
@@ -113,5 +114,16 @@ canvas#ghost.on { opacity: var(--ga, 1); }
 #status { min-width: 240px; max-width: 330px; font-style: italic; opacity: .85; }
 #dock[data-echo="true"] #status { opacity: 1; font-weight: 600; color: #7a1d14; }
 
-@media (max-width: 900px) { :root { --fl: 50px; --fr: 52px; --fb: 70px; } #status { display: none; } #dock { flex-wrap: wrap; justify-content: center; width: 92vw; } #slip .en { font-size: 11px; } #inscription .zh { font-size: 21px; letter-spacing: .12em; } #inscription .en { font-size: 13px; } }
+@media (max-width: 900px) { :root { --fl: 50px; --fr: 52px; --fb: 70px; } #dock { flex-wrap: wrap; justify-content: center; width: 92vw; } #status { flex: 1 1 100%; min-width: 0; max-width: none; text-align: center; font-size: 11px; line-height: 1.3; } #slip .en { font-size: 11px; } #inscription .zh { font-size: 21px; letter-spacing: .12em; } #inscription .en { font-size: 13px; } }
+/* narrow screens: the slip lies under the book (above the dock) as a horizontal strip; JS sets its bottom from the dock height */
+@media (max-width: 700px) {
+  #slip { left: 50%; top: auto; width: min(92vw, 360px); }
+  #slip .cord { display: none; }
+  #slip .card { width: 100%; height: 96px; padding: 10px 14px; }
+  #slip .zh { writing-mode: horizontal-tb; height: auto; font-size: min(15px, 4.2vw); line-height: 1.5; letter-spacing: .02em; }
+  #zhNew { clip-path: inset(0 calc((1 - var(--r)) * 100%) 0 0); }
+  #slip .en { margin-top: 4px; font-size: 11px; line-height: 1.25; }
+  #slip .en p { margin: 0 0 2px; }
+  #dock { bottom: 6px; padding: 5px 8px; gap: 6px; }
+}
 @media (prefers-reduced-motion: reduce) { #zhNote, #enNote, #inscription { transition: none; } #colophon .line { clip-path: none; } }

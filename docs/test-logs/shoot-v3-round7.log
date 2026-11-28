@@ -1,0 +1,21 @@
+docs/screenshots/v3f-before-after.jpg
+shot v3f-01-before {"state":"OLD","t":0,"w":0,"c":0,"haunt":0,"pathCut":0,"vp":[1920,1080]}
+shot v3f-02-pen-down {"state":"WRITING","t":0,"w":0.77,"c":0,"haunt":0,"pathCut":0,"vp":[1920,1080]}
+shot v3f-03-rebuild {"state":"REWRITING","t":0.49,"w":1,"c":0,"haunt":0,"pathCut":0,"vp":[1920,1080]}
+shot v3f-04-new-dwell {"state":"NEW","t":1,"w":1,"c":0,"haunt":0.04,"pathCut":0.01,"vp":[1920,1080]}
+shot v3f-05-haunt {"state":"NEW","t":1,"w":1,"c":0,"haunt":1,"pathCut":1,"vp":[1920,1080]}
+shot v3f-06-compare {"state":"NEW","t":1,"w":1,"c":1,"haunt":1,"pathCut":0,"vp":[1920,1080]}
+shot v3f-07-undo {"state":"OLD","t":0,"w":0,"c":0,"haunt":0,"pathCut":0,"vp":[1920,1080]}
+docs/screenshots/v3f-old-vs-new-first.jpg
+docs/screenshots/v3f-old-vs-new-end.jpg
+shot v3f-08-colophon-writing {"state":"NEW","t":1,"w":1,"c":0,"haunt":1,"pathCut":1,"vp":[1920,1080]}
+shot v3f-09-colophon-blank-line {"state":"NEW","t":1,"w":1,"c":0,"haunt":1,"pathCut":1,"vp":[1920,1080]}
+shot v3f-10-signing {"state":"SIGNING","t":1,"w":1,"c":0,"haunt":1,"pathCut":1,"vp":[1920,1080]}
+shot v3f-11-ghost-city-25 {"state":"SIGNED","t":1,"w":1,"c":0,"haunt":1,"pathCut":1,"vp":[1920,1080]}
+shot v3f-12-figure-walking {"state":"SIGNED","t":1,"w":1,"c":0,"haunt":1,"pathCut":1,"vp":[1920,1080]}
+shot v3f-13-ending-a {"state":"ENDED","t":1,"w":1,"c":0,"haunt":1,"pathCut":1,"vp":[1920,1080]}
+shot v3f-14-ending-b {"state":"OLD","t":0,"w":0,"c":0,"haunt":0,"pathCut":0,"vp":[1920,1080]}
+shot v3g-01-375-first
+shot v3g-02-compare {"state":"NEW","t":1,"w":1,"c":1,"haunt":1,"pathCut":0,"vp":[1440,900]}
+shot v3g-03-ending-a {"state":"ENDED","t":1,"w":1,"c":0,"haunt":1,"pathCut":1,"vp":[1440,900]}
+shot v3g-04-375-compare
