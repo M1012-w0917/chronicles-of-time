@@ -27,7 +27,8 @@
   const rollText = (n) => ({ zh: '册载：' + zhNum(n) + '人', en: 'On the roll: ' + enNum(n) });
   // the roll the footer prints: 33 on the table at the start, 34 once the undo has left its residue; the record stage adds one (the writer)
   const rollBase = (residue) => residue ? 34 : 33;
-  const rollCount = (folds, residue, record) => rollBase(residue) - folds + (record ? 1 : 0);
+  // with the residue the script defines only 34: the footer holds there and does not count down again or record the writer a second time
+  const rollCount = (folds, residue, record) => residue ? 34 : 33 - folds + (record ? 1 : 0);
   const PAGE = { w: 500, d: 640 };
   const WAVE_ORIGIN = { x: -250, y: 272 }; // where the printed line sits: the rewrite spreads from here
   const WAVE_REACH = 900;
@@ -224,7 +225,7 @@
       }
     };
     m.scrub = (v) => {
-      v = clamp(v); m.t = v; m.held = false; m.holdClock = false;
+      v = clamp(v); m.t = v; m.held = false; m.holdClock = false; m.inscr = 0;
       if (v <= 0) { m.state = 'OLD'; m.w = 0; m.hauntClock = 0; m.haunt = 0; }
       else if (v >= 1) { m.state = 'NEW'; m.w = 1; }
       else { m.state = 'SCRUB'; m.w = 1; m.hauntClock = 0; m.haunt = 0; }
@@ -288,7 +289,7 @@
     m.setResidue = (on) => { m.residue = !!on; };
     m.view = () => {
       const k = 1 - m.c, p = m.inscr > 0 ? 1 - m.inscr / T.inscribeMs : 1;
-      const inscr = m.inscr <= 0 ? 0 : m.reduced ? 1 : smooth(progress(p, 0, 0.15)) * (1 - smooth(progress(p, 0.6, 0.4)));
+      const inscr = m.inscr <= 0 || m.c > 0.01 ? 0 : m.reduced ? 1 : smooth(progress(p, 0, 0.15)) * (1 - smooth(progress(p, 0.6, 0.4)));
       return { td: displayT(m.t, m.c), w: m.w * k, haunt: m.haunt * k, state: m.state, residue: m.residue, rollIdx: m.rollIdx, lit: m.c > 0.01 ? -1 : m.lit, pulse: m.pulse * k, record: m.record * k, inscr };
     };
     return m;

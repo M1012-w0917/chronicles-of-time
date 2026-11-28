@@ -158,11 +158,13 @@ t('undo leaves a residue: only an undo of a written world sets it; scrub and a n
   const r = C.createMachine(); r.press(); for (let i = 0; i < 100; i++) r.step(16); r.undo(); assert.equal(r.residue, true, 'Z during the rewrite counts');
   const w = C.createMachine(); w.press(); w.step(300); w.undo(); assert.equal(w.residue, false, 'Z while only holding the pen does nothing');
 });
-t('with the residue the roll counts 34, ends at two after a rewrite and three after the record', () => {
+t('with the residue the footer holds at 34 (no countdown, no second record)', () => {
   assert.equal(C.rollBase(false), 33); assert.equal(C.rollBase(true), 34);
   assert.equal(C.rollCount(0, false, false), 33); assert.equal(C.rollCount(0, true, false), 34);
-  assert.equal(C.rollCount(32, false, false), 1); assert.equal(C.rollCount(32, true, false), 2);
-  assert.equal(C.rollCount(32, false, true), 2); assert.equal(C.rollCount(32, true, true), 3);
+  assert.equal(C.rollCount(32, false, false), 1); assert.equal(C.rollCount(32, true, false), 34);
+  assert.equal(C.rollCount(32, false, true), 2); assert.equal(C.rollCount(32, true, true), 34);
+  { const m = C.createMachine(); m.press(); for (let i = 0; i < 100; i++) m.step(16); assert.ok(m.inscr > 0); m.scrub(0.5); assert.equal(m.inscr, 0, 'scrub clears the inscription'); const k = C.createMachine(); k.press(); for (let i = 0; i < 100; i++) k.step(16); assert.ok(k.view().inscr > 0); k.c = 1; assert.equal(k.view().inscr, 0, 'compare hides it'); }
+  { const m = C.createMachine(); m.scrub(1); const seen = []; for (let i = 1; i <= 32; i++) { m.forceRoll(i); seen.push(m.view().lit); } assert.deepEqual(seen, [...Array(32).keys()], 'forceRoll 1..32 lights impressions 0..31 exactly'); }
   assert.deepEqual(C.rollText(C.rollCount(0, true, false)), { zh: '册载：三十四人', en: 'On the roll: thirty-four' });
   assert.deepEqual(C.rollText(3), { zh: '册载：三人', en: 'On the roll: three' });
   for (let n = 1; n <= 34; n++) { assert.ok(C.rollText(n).zh.startsWith('册载：') && C.rollText(n).zh.endsWith('人')); assert.ok(!/[,.:;()]/.test(C.rollText(n).zh)); }

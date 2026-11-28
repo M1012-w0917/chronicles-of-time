@@ -102,7 +102,7 @@ assert.equal((await S(pg)).marginOn, true); assert.equal((await S(pg)).lastOn, f
 await pg.evaluate(() => { window.__lit = []; window.__litDom = []; const f = () => { const s = window.__slice.getState(); if (s.litIndex >= 0 && window.__lit[window.__lit.length - 1] !== s.litIndex) { window.__lit.push(s.litIndex); window.__litDom.push([...document.querySelectorAll('.imp')].map((e, i) => e.classList.contains('lit') ? i : -1).filter((i) => i >= 0)); } requestAnimationFrame(f); }; f(); });
 await pg.waitForFunction(() => window.__slice.getState().record >= 1, null, { timeout: 90000 });
 const lit = await pg.evaluate(() => ({ a: window.__lit, d: window.__litDom })); const distinct = new Set(lit.a);
-assert.ok(distinct.size >= 30, 'lit ' + distinct.size + ' of 32 (software GL may drop a frame)'); assert.ok(lit.a.every((v, i) => i === 0 || v > lit.a[i - 1]), 'in order');
+assert.ok(distinct.size >= 30, 'lit ' + distinct.size + ' of 32 (software GL may drop a frame; the unit test steps all 32 deterministically)'); assert.ok(lit.a.every((v, i) => i === 0 || v > lit.a[i - 1]), 'in order');
 assert.ok(lit.d.every((d, i) => d.length === 1 && d[0] === lit.a[i]), 'exactly one impression has .lit and it is the reported one');
 const end = await S(pg);
 assert.equal(end.roll, 2); assert.equal(end.rollZh, '册载：二人'); assert.equal(await rollNow(), '册载：二人 | On the roll: two'); assert.equal(end.rollEn, 'On the roll: two');
@@ -142,9 +142,9 @@ await pg.keyboard.down('c'); await pg.waitForFunction(() => window.__slice.getSt
 let cs = await S(pg); assert.equal(cs.heroFacing, 'page'); assert.equal(cs.extraVisible, true);
 assert.equal(await pg.evaluate(() => document.getElementById('world').classList.contains('scribe') && getComputedStyle(document.querySelector('.bx.desk')).display !== 'none'), true);
 await pg.keyboard.up('c'); await pg.waitForFunction(() => window.__slice.getState().c === 0, null, { timeout: 30000 }); assert.equal((await S(pg)).heroFacing, 'camera'); ok('compare with the residue shows the writing pose and the extra');
-// a later rewrite counts 34 - folds and the record makes it three; the extra stays standing
-await pg.evaluate(() => window.__slice.setProgress(1)); await pg.waitForTimeout(600); cs = await S(pg); assert.equal(cs.roll, 2); assert.equal(cs.extraVisible, true); assert.equal(cs.residueNoteOn, false);
-await pg.evaluate(() => window.__slice.setRecord(1)); assert.equal((await S(pg)).roll, 3); assert.equal(await rollNow(), '册载：三人 | On the roll: three'); ok('rewriting again with the residue: 二人, then 三人 at the record');
+// a later rewrite keeps the footer at 34 (the script defines nothing else); the extra stays standing
+await pg.evaluate(() => window.__slice.setProgress(1)); await pg.waitForTimeout(600); cs = await S(pg); assert.equal(cs.roll, 34); assert.equal(cs.extraVisible, true); assert.equal(cs.residueNoteOn, false);
+await pg.evaluate(() => window.__slice.setRecord(1)); assert.equal((await S(pg)).roll, 34); assert.equal(await rollNow(), '册载：三十四人 | On the roll: thirty-four'); ok('rewriting again with the residue: the footer holds at 三十四人');
 await pg.evaluate(() => window.__slice.setProgress(1)); await pg.waitForFunction(() => window.__slice.getState().haunt > 0.95, null, { timeout: 40000 });
 const pressed = () => pg.evaluate(() => document.getElementById('compareBtn').getAttribute('aria-pressed'));
 const until = (fn) => pg.waitForFunction(fn, null, { timeout: 30000 });

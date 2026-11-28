@@ -22,6 +22,7 @@ export async function runScenario(b, BASE, { video, log = () => {}, viewport = {
 
   // 3 hold full, rewrite begins; undo mid-way; rewrite again (chain 1)
   await pg.keyboard.down('Space'); await stateIs('REWRITING'); await pg.keyboard.up('Space');
+  await until(() => document.getElementById('inscr').textContent.includes('既已写下，便将如此。')); step('3a real hold: the inscription 既已写下，便将如此。 appears at the write moment');
   await until(() => { const s = window.__slice.getState(); return s.counts.footprints > 5 && s.counts.buildings > 5; }); await hold(800);
   const mid = await S(); assert.ok(mid.counts.buildings < old0.counts.buildings && mid.counts.buildings > 0 && mid.counts.footprints > 0, JSON.stringify(mid)); step('3 hold full: mid-rewrite, ' + mid.counts.buildings + ' buildings left, ' + mid.counts.footprints + ' footprints');
   await pg.keyboard.press('z'); await stateIs('UNDOING'); await stateIs('OLD'); assert.equal((await S()).t, 0); step('4 undo mid-rewrite returns to the old city'); await hold(800);
@@ -38,6 +39,7 @@ export async function runScenario(b, BASE, { video, log = () => {}, viewport = {
 
   // 6 undo from the settled new world, then chained rewrite #3 by keyboard
   await pg.keyboard.press('z'); await stateIs('UNDOING'); await stateIs('OLD'); step('9 undo from new world returns to old');
+  assert.equal(await pg.evaluate(() => document.querySelector('.roll .zh').textContent), '册载：三十四人'); assert.equal((await S()).residue, true); step('9a real Z: footer reads 册载：三十四人 and the residue is set');
   // real mouse: orbit the camera by dragging the page, then hold the pen button with the mouse for rewrite #3
   const yaw0 = (await S()).yaw; await pg.mouse.move(900, 300); await pg.mouse.down(); await pg.mouse.move(1000, 320, { steps: 12 }); await pg.mouse.move(930, 300, { steps: 12 }); await pg.mouse.up();
   assert.notEqual((await S()).yaw, yaw0); step('9b mouse drag orbits the camera'); await hold(600);

@@ -186,3 +186,5 @@ The V3 to V5 columns describe the planned candidates on their own branches, not 
 - **Press**: buildings now sink row by row (row nearest the printed line first, `core.js` delay), each leaving an outlined footprint whose diagonal folds deepen as the building sinks, so the impression turns into the folded-paper terrain (ridges, creases).
 - **Anomaly**: one red-ink silhouette, ring and tally strokes (`.anom`) at the hero's original position. It is faint once the world is new and sharpens when the haunt starts. It is the same colour as the hero's hat, so it reads as the erased person's mark.
 - Unchanged: rewrite rules, cancel, compare, undo, keyboard, reduced motion.
+- After an undo the footer holds at 册载：三十四人 on later rewrites (no countdown, no second record): the script defines no other number.
+- Shen Yan at his desk is hard to read at the default camera in the hold-C screenshot (`v2-09-compare.jpg`); orbit or zoom shows him.
