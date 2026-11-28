@@ -46,3 +46,7 @@ All visuals are procedural CSS/DOM in `rewrite-v2/`. No external images, fonts o
 - GPU performance on real hardware (captures use software GL; the recording is sparse during rewrite). Added layers: 12 page layers, 4 contact shadows, 4 scuffs, 1 shade plate, 1 anomaly group.
 - Real mobile touch, browsers other than headless Chromium, screen readers.
 - Pages deployment (not done, by instruction).
+
+## Note: video removed
+
+`video/v2-interaction.webm` was removed because its git blob is unrecoverable and it showed the old script. A real-GPU re-recording of the new script (灰堡户册) is pending; headless software GL (about 6 fps) is not suitable for it.

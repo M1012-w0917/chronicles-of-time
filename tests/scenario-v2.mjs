@@ -12,7 +12,7 @@ export async function runScenario(b, BASE, { video, log = () => {}, viewport = {
   const hold = (ms) => pg.waitForTimeout(dwell ? ms : 0);
   const step = (m) => log('ok - ' + m);
   await pg.goto(BASE); await until(() => window.__slice && window.__slice.getState().counts.buildings > 40); await hold(3000);
-  const old0 = await S(); assert.equal(old0.state, 'OLD'); assert.equal(await pg.evaluate(() => document.getElementById('factZh').textContent), '灰堡市建于永昌四十二年。'); step('1 before rewrite: DOM zh="灰堡市建于永昌四十二年。", old city, ' + old0.counts.buildings + ' buildings');
+  const old0 = await S(); assert.equal(old0.state, 'OLD'); assert.equal(await pg.evaluate(() => document.getElementById('factZh').textContent), '永昌四十二年春，史官沈砚率三十二人至灰堡，筑城，立册。'); step('1 before rewrite: DOM zh = the printed 沈砚 line, old city, ' + old0.counts.buildings + ' buildings');
 
   // 2 hold, early release cancels
   await pg.keyboard.down('Space'); await until(() => window.__slice.getState().w > 0.3); await hold(500);
@@ -64,7 +64,7 @@ export async function runScenario(b, BASE, { video, log = () => {}, viewport = {
   // ending: the Chinese fact sentence and the margin echo are checked on the DOM (the recording may show tofu when the machine has no CJK font)
   await untilEcho();
   const zh = await pg.evaluate(() => ({ fact: document.getElementById('factZh').textContent, echo: document.querySelector('#echo .zh').textContent, echoOn: document.getElementById('dock').dataset.echo }));
-  assert.equal(zh.fact, '灰堡市从未建立。'); assert.equal(zh.echo, '他记得永昌四十二年。'); assert.equal(zh.echoOn, 'true');
+  assert.equal(zh.fact, '永昌四十二年春，无人至灰堡。'); assert.equal(zh.echo, '他记得三十二个名字，一个不少。'); assert.equal(zh.echoOn, 'true');
   step('14 DOM text at the ending: fact="' + zh.fact + '" echo="' + zh.echo + '" echo shown=' + zh.echoOn); await hold(6000);
   const v = pg.video(); await ctx.close();
   return v ? await v.path() : null;

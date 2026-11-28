@@ -7,11 +7,23 @@
   'use strict';
 
   const FACT = {
-    old: { zh: '灰堡市建于永昌四十二年。', en: 'City of Ashmere founded in year 42.' },
-    neu: { zh: '灰堡市从未建立。', en: 'City of Ashmere was never founded.' },
-    note: { zh: '他记得永昌四十二年。', en: 'He remembers year 42.' },
+    old: { zh: '永昌四十二年春，史官沈砚率三十二人至灰堡，筑城，立册。', en: 'In the spring of Yongchang 42, the archivist Shen Yan led thirty-two people to Ashmere. They raised the city and began its roll.' },
+    neu: { zh: '永昌四十二年春，无人至灰堡。', en: 'In the spring of Yongchang 42, no one came to Ashmere.' },
+    note: { zh: '他记得三十二个名字，一个不少。', en: 'He remembers thirty-two names. None is missing.' },
+    noteLast: { zh: '其一，执笔者。', en: 'One of them holds the pen.' },
+    inscription: { zh: '既已写下，便将如此。', en: 'So it is written, so it shall be.' },
   };
-  const TIMING = { holdMs: 1400, cancelMs: 450, rewriteMs: 9000, undoMs: 4200, compareMs: 380, hauntDelayMs: 1800, hauntMs: 7500, reducedStageMs: 1500 };
+  const TIMING = { holdMs: 1400, cancelMs: 450, rewriteMs: 9000, undoMs: 4200, compareMs: 380, hauntDelayMs: 1800, hauntMs: 7500, reducedStageMs: 1500,
+    rollStartMs: 8000, rollPulseMs: 380, recordMs: 2500, restPulseMs: 1200, inscribeMs: 2600 };
+  const ROLL_N = 32; // the people the rewrite folds into the page: one roll-call pulse each
+
+  // Chinese and English numerals for the roll footer (1..99)
+  const ZH_D = '零一二三四五六七八九';
+  const zhNum = (n) => n < 10 ? ZH_D[n] : n < 20 ? '十' + (n % 10 ? ZH_D[n % 10] : '') : ZH_D[Math.floor(n / 10)] + '十' + (n % 10 ? ZH_D[n % 10] : '');
+  const EN_ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  const EN_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const enNum = (n) => n < 20 ? EN_ONES[n] : EN_TENS[Math.floor(n / 10)] + (n % 10 ? '-' + EN_ONES[n % 10] : '');
+  const rollText = (n) => ({ zh: '册载：' + zhNum(n) + '人', en: 'On the roll: ' + enNum(n) });
   const PAGE = { w: 500, d: 640 };
   const WAVE_ORIGIN = { x: -250, y: 272 }; // where the printed line sits: the rewrite spreads from here
   const WAVE_REACH = 900;
@@ -39,7 +51,7 @@
   const VSTREETS = [-310, -160, 0, 160, 310];
   const HSTREETS = [-193, -55, 83];
   const CITY = { x0: -440, x1: 440, y0: -300, y1: 205 };
-  const HERO_POS = { x: -92, y: 83 };
+  const HERO_POS = { x: -250, y: 83 }; // the study: on the street nearest the printed line, facing the page
 
   function buildWorld(seed) {
     const r = rng(seed == null ? 1842 : seed);
@@ -170,6 +182,19 @@
     };
   }
 
+  // old world: Shen Yan sits at his study facing the page (heading 0); in the new world he stands with his back turned until the haunt
+  const heroHeading = (td, h) => Math.min(180 * smooth(progress(td, 0.6, 0.4)), hauntState(h).heading);
+
+  // the roll call, a pure function of the time since the new world settled (haunt clock, ms).
+  // idx: pulses begun (0..32); lit: impression pulsing now (-1 none); pulse 0..1; record 0..1 (hand, ring under the pen, counter becomes two)
+  function rollStage(clock, T, reduced) {
+    const start = T.hauntDelayMs + T.rollStartMs, end = start + ROLL_N * T.rollPulseMs;
+    if (clock < start) return { idx: 0, lit: -1, pulse: 0, record: 0 };
+    if (reduced) return { idx: ROLL_N, lit: -1, pulse: 1, record: clock >= start + T.reducedStageMs ? 1 : 0 };
+    if (clock < end) { const k = (clock - start) / T.rollPulseMs, i = Math.floor(k); return { idx: i + 1, lit: i, pulse: Math.sin(Math.PI * (k - i)), record: 0 }; }
+    return { idx: ROLL_N, lit: -1, pulse: 0.5 - 0.5 * Math.cos(2 * Math.PI * (clock - end) / T.restPulseMs), record: clamp((clock - end) / T.recordMs) };
+  }
+
   const displayT = (t, c) => t * (1 - c);
 
   // ---- interaction state machine ----
@@ -177,7 +202,7 @@
     opts = opts || {};
     const T = Object.assign({}, TIMING, opts.timing || {});
     const m = { state: 'OLD', t: 0, w: 0, c: 0, haunt: 0, held: false, comparing: false, reduced: !!opts.reduced,
-      hauntClock: 0, stageClock: 0, settled: null };
+      hauntClock: 0, stageClock: 0, settled: null, rollIdx: 0, lit: -1, pulse: 0, record: 0, inscr: 0, holdClock: false };
     const settle = () => { m.settled = m.state === 'NEW' ? 'new' : 'old'; };
     settle();
 
@@ -185,17 +210,19 @@
     m.release = () => { m.held = false; m.freezeW = false; if (m.state === 'WRITING') m.state = 'OLD'; }; // early release cancels
     m.setCompare = (on) => { m.comparing = !!on; };
     m.undo = () => {
+      m.inscr = 0;
       if (m.state === 'REWRITING' || m.state === 'NEW' || m.state === 'SCRUB') {
-        m.state = 'UNDOING'; m.stageClock = 0;
+        m.state = 'UNDOING'; m.stageClock = 0; m.syncRoll();
       }
     };
     m.scrub = (v) => {
-      v = clamp(v); m.t = v; m.held = false;
+      v = clamp(v); m.t = v; m.held = false; m.holdClock = false;
       if (v <= 0) { m.state = 'OLD'; m.w = 0; m.hauntClock = 0; m.haunt = 0; }
       else if (v >= 1) { m.state = 'NEW'; m.w = 1; }
       else { m.state = 'SCRUB'; m.w = 1; m.hauntClock = 0; m.haunt = 0; }
       m.freezeW = false;
       if (m.state === 'OLD' || m.state === 'NEW') settle();
+      m.syncRoll();
     };
     m.setWrite = (v) => { m.state = 'WRITING'; m.w = clamp(v); m.held = true; m.freezeW = true; m.t = 0; };
     m.setState = (name) => {
@@ -209,11 +236,12 @@
       const ct = m.comparing ? 1 : 0;
       if (m.reduced) m.c = ct; else m.c = clamp(m.c + (ct - m.c) * Math.min(1, dt / (T.compareMs * 0.5)), 0, 1);
       if (Math.abs(m.c - ct) < 0.002) m.c = ct;
+      if (m.inscr > 0) m.inscr = Math.max(0, m.inscr - dt);
       if (m.freezeW) return m;
 
       if (m.state === 'WRITING') {
         m.w = clamp(m.w + dt / T.holdMs);
-        if (m.w >= 1) { m.state = 'REWRITING'; m.stageClock = 0; }
+        if (m.w >= 1) { m.state = 'REWRITING'; m.stageClock = 0; m.inscr = T.inscribeMs; }
       } else if (m.state === 'OLD' && m.w > 0) {
         m.w = clamp(m.w - dt / T.cancelMs);
       } else if (m.state === 'REWRITING') {
@@ -227,22 +255,36 @@
         m.hauntClock = Math.max(0, m.hauntClock - dt * 4);
         if (m.t <= 0) { m.t = 0; m.state = 'OLD'; m.w = 0.0001; m.held = false; }
       }
-      if (m.state === 'NEW') m.hauntClock += dt;
+      if (m.state === 'NEW') { if (!m.holdClock) m.hauntClock += dt; }
       else if (m.state !== 'UNDOING') m.hauntClock = 0;
       const hp = clamp((m.hauntClock - T.hauntDelayMs) / T.hauntMs);
       m.haunt = m.reduced ? (hp > 0.02 ? 1 : 0) : hp;
       if (m.state === 'UNDOING' || m.state === 'OLD') { if (m.state === 'OLD') m.haunt = 0; }
       if (m.state !== prev && (m.state === 'OLD' || m.state === 'NEW')) settle();
+      m.syncRoll();
       return m;
     };
+    // roll call and record only run in the settled new world; undo, scrub and a fresh rewrite put them back to 0
+    m.syncRoll = () => {
+      const r = m.state === 'NEW' ? rollStage(m.hauntClock, T, m.reduced) : { idx: 0, lit: -1, pulse: 0, record: 0 };
+      m.rollIdx = r.idx; m.lit = r.lit; m.pulse = r.pulse; m.record = r.record;
+    };
+    // deterministic hooks: jump into the new world at pulse i (1..32 lights impression i-1) or at record r, with the clock held
+    const jump = (clock) => { m.scrub(1); m.hauntClock = clock; m.holdClock = true; m.haunt = 1; m.syncRoll(); };
+    m.forceRoll = (i) => { i = Math.max(0, Math.min(ROLL_N, Math.round(i))); const st = T.hauntDelayMs + T.rollStartMs; jump(i === 0 ? st - 1 : st + (i - 1) * T.rollPulseMs + T.rollPulseMs / 2); };
+    m.forceRecord = (r) => { jump(T.hauntDelayMs + T.rollStartMs + (m.reduced ? 0 : ROLL_N * T.rollPulseMs) + clamp(r) * (m.reduced ? T.reducedStageMs : T.recordMs) + (r >= 1 ? 1 : 0)); };
 
     m.forceHaunt = (h) => { m.hauntClock = T.hauntDelayMs + clamp(h) * T.hauntMs; m.haunt = clamp(h); };
     m.snapshot = () => ({ settled: m.settled });
     m.restore = (s) => { if (s === 'new') m.scrub(1); };
-    m.view = () => ({ td: displayT(m.t, m.c), w: m.w * (1 - m.c), haunt: m.haunt * (1 - m.c), state: m.state });
+    m.view = () => {
+      const k = 1 - m.c, p = m.inscr > 0 ? 1 - m.inscr / T.inscribeMs : 1;
+      const inscr = m.inscr <= 0 ? 0 : m.reduced ? 1 : smooth(progress(p, 0, 0.15)) * (1 - smooth(progress(p, 0.6, 0.4)));
+      return { td: displayT(m.t, m.c), w: m.w * k, haunt: m.haunt * k, state: m.state, rollIdx: m.rollIdx, lit: m.c > 0.01 ? -1 : m.lit, pulse: m.pulse * k, record: m.record * k, inscr };
+    };
     return m;
   }
 
   return { FACT, TIMING, PAGE, WAVE_ORIGIN, HERO_POS, CITY, clamp, smooth, progress, rng, distN, buildWorld, itemValue, meadow,
-    lineState, penState, hauntState, displayT, createMachine };
+    lineState, penState, hauntState, heroHeading, rollStage, ROLL_N, zhNum, enNum, rollText, displayT, createMachine };
 });

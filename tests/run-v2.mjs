@@ -86,5 +86,62 @@ t('reduced motion uses held keyframes only', () => {
   assert.deepEqual([...seen].sort(), ['0.5', '1'].map(Number).sort((a, b) => a - b).filter((x) => seen.has(x)));
   for (let i = 0; i < 100; i++) m.step(50); assert.equal(m.haunt, 1);
 });
-t('text copy is complete', () => { assert.equal(C.FACT.old.zh, '灰堡市建于永昌四十二年。'); assert.equal(C.FACT.neu.zh, '灰堡市从未建立。'); assert.match(C.FACT.neu.en, /never founded/); });
+t('text copy is complete (new script)', () => {
+  assert.equal(C.FACT.old.zh, '永昌四十二年春，史官沈砚率三十二人至灰堡，筑城，立册。');
+  assert.equal(C.FACT.old.en, 'In the spring of Yongchang 42, the archivist Shen Yan led thirty-two people to Ashmere. They raised the city and began its roll.');
+  assert.equal(C.FACT.neu.zh, '永昌四十二年春，无人至灰堡。'); assert.equal(C.FACT.neu.en, 'In the spring of Yongchang 42, no one came to Ashmere.');
+  assert.equal(C.FACT.note.zh, '他记得三十二个名字，一个不少。'); assert.equal(C.FACT.note.en, 'He remembers thirty-two names. None is missing.');
+  assert.equal(C.FACT.noteLast.zh, '其一，执笔者。'); assert.equal(C.FACT.noteLast.en, 'One of them holds the pen.');
+  assert.equal(C.FACT.inscription.zh, '既已写下，便将如此。'); assert.equal(C.FACT.inscription.en, 'So it is written, so it shall be.');
+});
+t('every zh string uses full-width punctuation only', () => {
+  const zh = [...Object.values(C.FACT).map((f) => f.zh), ...[1, 2, 32, 33, 34].map((n) => C.rollText(n).zh)];
+  for (const z of zh) { assert.ok(!/[,.:;()!?]/.test(z), z); assert.ok(/[\u4e00-\u9fff]/.test(z)); }
+});
+t('zhNum and rollText', () => {
+  assert.deepEqual([1, 2, 10, 32, 33, 34].map(C.zhNum), ['一', '二', '十', '三十二', '三十三', '三十四']);
+  assert.deepEqual(C.rollText(33), { zh: '册载：三十三人', en: 'On the roll: thirty-three' });
+  assert.deepEqual(C.rollText(1), { zh: '册载：一人', en: 'On the roll: one' }); assert.deepEqual(C.rollText(2), { zh: '册载：二人', en: 'On the roll: two' });
+  assert.equal(C.rollText(32).zh, '册载：三十二人'); assert.equal(C.rollText(34).en, 'On the roll: thirty-four');
+});
+t('33 people on the table: 32 who fold plus Shen Yan; the roll counts down 33 to 1', () => {
+  const W = C.buildWorld(); const ps = W.items.filter((i) => i.kind === 'person');
+  assert.equal(ps.length, 33); assert.equal(ps.filter((p) => !p.hero).length, C.ROLL_N);
+  let prev = 34; for (let x = 0; x <= 1.0001; x += 0.02) { const c = 33 - ps.filter((p) => !p.hero && C.itemValue(p, x) > 0.95).length; assert.ok(c <= prev); prev = c; }
+  assert.equal(prev, 1);
+  const h = W.items.find((i) => i.hero); assert.ok(h.x >= -440 && h.x <= 440 && h.y >= -300 && h.y <= 205);
+});
+t('Shen Yan faces the page in the old world, turns his back in the new, faces the camera at the haunt', () => {
+  assert.equal(C.heroHeading(0, 0), 0); assert.equal(C.heroHeading(1, 0), 180); assert.equal(C.heroHeading(1, 1), 0); assert.ok(C.heroHeading(0.8, 0) > 0);
+});
+t('roll call: starts after the turn, 32 pulses, then record, then rest; nothing before NEW; undo resets', () => {
+  const m = C.createMachine(); for (let i = 0; i < 10; i++) m.step(16);
+  assert.equal(m.rollIdx, 0); assert.equal(m.record, 0);
+  m.press(); for (let i = 0; i < 100; i++) m.step(16); m.release();
+  while (m.state === 'REWRITING') { m.step(16); assert.equal(m.rollIdx, 0); assert.equal(m.lit, -1); }
+  const T = C.TIMING, lits = []; let clock = 0, turnAt = -1, rollAt = -1, recAt = -1;
+  while (clock < 40000 && !(m.record >= 1)) {
+    m.step(10); clock += 10;
+    if (turnAt < 0 && m.haunt > 0.02) turnAt = clock; if (rollAt < 0 && m.rollIdx > 0) rollAt = clock; if (recAt < 0 && m.record > 0) recAt = clock;
+    if (m.lit >= 0 && lits[lits.length - 1] !== m.lit) lits.push(m.lit);
+    if (m.record > 0) assert.equal(m.rollIdx, 32);
+  }
+  assert.ok(turnAt > 0 && rollAt > turnAt + T.rollStartMs - 200, 'roll after the turn ' + turnAt + ' ' + rollAt);
+  assert.deepEqual(lits, Array.from({ length: 32 }, (_, i) => i)); assert.ok(recAt > rollAt + 32 * T.rollPulseMs - 50);
+  for (let i = 0; i < 300; i++) m.step(16); assert.equal(m.record, 1); assert.ok(m.pulse >= 0 && m.pulse <= 1);
+  m.undo(); assert.equal(m.rollIdx, 0); assert.equal(m.record, 0); assert.equal(m.view().record, 0);
+  for (let i = 0; i < 400; i++) m.step(16); assert.equal(m.state, 'OLD'); assert.equal(m.rollIdx, 0); assert.equal(m.lit, -1);
+});
+t('compare hides the record and the lit impression; reduced motion holds the roll without pulses', () => {
+  const m = C.createMachine(); m.forceRecord(1); m.step(1); m.setCompare(true); for (let i = 0; i < 100; i++) m.step(16);
+  assert.equal(m.view().record, 0); assert.equal(m.view().td, 0);
+  const r = C.createMachine({ reduced: true }); r.forceRoll(1); assert.equal(r.rollIdx, 32); assert.equal(r.lit, -1); assert.equal(r.record, 0);
+  r.forceRecord(1); assert.equal(r.record, 1);
+});
+t('the inscription exists only for a moment after the hold completes', () => {
+  const m = C.createMachine(); assert.equal(m.view().inscr, 0); m.press(); for (let i = 0; i < 100; i++) m.step(16);
+  assert.equal(m.state, 'REWRITING'); let seen = 0; for (let i = 0; i < 400; i++) { m.step(16); seen = Math.max(seen, m.view().inscr); }
+  assert.ok(seen > 0.9); for (let i = 0; i < 1000; i++) m.step(16); assert.equal(m.view().inscr, 0);
+  const s = C.createMachine(); s.scrub(1); s.step(16); assert.equal(s.view().inscr, 0); s.forceRecord(1); assert.equal(s.view().inscr, 0);
+});
 console.log(n + ' passed');

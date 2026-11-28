@@ -15,7 +15,7 @@ html, body { margin: 0; height: 100%; background: #120b06; color: var(--cream); 
 .ghost { pointer-events: none; }
 
 /* leaves take their opacity from variables so that 3D context is never flattened by an opacity on a container */
-.f, .anom, .scuff, .cshad, .shade, .edgeline, .ink, .txt, .note, .base, .fc, .bl, .meadow, .ring, .tbl, .sh, .rib, .gut, .imp, .crease, .pfx, .dent {
+.f, .anom, .pen-ring, .roll, .scuff, .cshad, .shade, .edgeline, .ink, .txt, .note, .base, .fc, .bl, .meadow, .ring, .tbl, .sh, .rib, .gut, .imp, .crease, .pfx, .dent {
   opacity: calc(var(--fade, 1) * var(--o, 1));
 }
 
@@ -151,16 +151,24 @@ html, body { margin: 0; height: 100%; background: #120b06; color: var(--cream); 
 
 /* text lying on the page */
 .txt { position: absolute; left: 0; top: 0; width: 450px; transform: translate3d(-474px, 226px, 4px); font-family: var(--serif); color: #170d05; }
-.txt .ln { position: relative; font-size: 27px; font-weight: 600; line-height: 1.25; white-space: nowrap; display: inline-block; }
-.txt .cap { font-size: 14px; font-style: italic; color: #3b2a14; margin: 0 0 6px; white-space: nowrap; }
+.txt .ln { position: relative; font-size: 21px; font-weight: 600; line-height: 1.2; display: block; }
+.txt .cap { font-size: 12px; line-height: 1.25; font-style: italic; color: #3b2a14; margin: 1px 0 5px; }
 .txt .old { opacity: var(--oldO, 1); }
 .txt .old::after { content: ""; position: absolute; left: -2px; right: -2px; top: 54%; height: 2.5px; background: #6b1e1b; transform-origin: 0 50%; transform: scaleX(var(--strike, 0)); }
-.txt .neu { color: #4a140c; font-family: var(--hand), var(--serif); font-style: italic; clip-path: inset(0 calc((1 - var(--nr, 0)) * 100%) 0 0); margin-top: 4px; }
+.txt .neu { color: #4a140c; font-family: var(--hand), var(--serif); font-style: italic; clip-path: inset(0 calc((1 - var(--nr, 0)) * 100%) 0 0); margin-top: 2px; }
 .txt .capn { clip-path: inset(0 calc((1 - var(--nr, 0)) * 100%) 0 0); }
-.note { position: absolute; left: 0; top: 0; width: 420px; transform: translate3d(48px, 232px, 4px); font-family: var(--hand), var(--serif); color: #4a3220; }
-.note .hw { font-size: 24px; font-style: italic; white-space: nowrap; clip-path: inset(0 calc((1 - var(--m, 0)) * 100%) 0 0); }
-.note .cap { font-size: 12px; color: #6b5a3e; font-family: var(--serif); font-style: italic; opacity: var(--m, 0); }
+.note { position: absolute; left: 0; top: 0; width: 440px; transform: translate3d(48px, 232px, 4px); font-family: var(--hand), var(--serif); color: #4a3220; }
+.note .hw { font-size: 22px; line-height: 1.2; font-style: italic; clip-path: inset(0 calc((1 - var(--m, 0)) * 100%) 0 0); }
+.note .cap { font-size: 11px; line-height: 1.2; color: #6b5a3e; font-family: var(--serif); font-style: italic; opacity: var(--m, 0); }
 .note svg { display: block; margin-top: -2px; }
+.note .last { opacity: var(--ml, 0); clip-path: none; }
+.note .hw.last { margin-top: 4px; }
+/* printed roll in the footer of the right page; at the record stage the number is corrected by hand in red ink */
+.roll { position: absolute; left: 0; top: 0; width: 440px; font-family: var(--serif); color: #2a1b0c; border-top: 1px solid rgba(60, 38, 14, .45); padding-top: 3px; }
+.roll .zh { font-size: 19px; font-weight: 600; line-height: 1.2; }
+.roll .en { font-size: 11px; font-style: italic; color: #4b3a20; line-height: 1.2; }
+.roll.fixed .zh, .roll.fixed .en { font-family: var(--hand), var(--serif); color: #8f1d17; font-weight: 400; }
+.roll.fixed .zh { text-shadow: 0 0 1px rgba(143, 29, 23, .5); }
 .note path { stroke: #4a3220; stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-dasharray: 420; stroke-dashoffset: calc((1 - var(--m, 0)) * 420); }
 
 /* ---------- people, tufts ---------- */
@@ -227,3 +235,22 @@ body.reduced .pool { animation: none; }
 .anom::before { content: ""; position: absolute; left: -40px; top: -34px; width: 80px; height: 80px; border-radius: 50%; border: 2px solid rgba(150, 28, 24, .8); box-shadow: 0 0 10px rgba(150, 28, 24, .45), inset 0 0 8px rgba(150, 28, 24, .3); }
 .anom .tally { position: absolute; left: 44px; top: -2px; width: 30px; height: 30px;
   background: repeating-linear-gradient(90deg, rgba(120, 20, 18, .9) 0 2px, transparent 2px 5px), linear-gradient(160deg, transparent 44%, rgba(120, 20, 18, .9) 46% 54%, transparent 56%); background-repeat: no-repeat, no-repeat; background-size: 24px 30px, 100% 100%; }
+
+/* roll call: one pulse variable on the world drives the lit impression, the hero's ring and the ring under the pen */
+.imp.lit { background-color: #b3382c; background-image: linear-gradient(100deg, rgba(90, 10, 8, .6) 0 47%, rgba(255, 190, 170, .8) 49%, rgba(120, 20, 14, .4) 53%); filter: brightness(calc(.85 + .5 * var(--pulse, 0))); }
+.imp.lit::after { content: ""; position: absolute; left: -10px; top: -4px; right: -10px; bottom: -4px; border-radius: 50%; box-shadow: 0 0 12px 3px rgba(190, 40, 30, calc(.3 + .5 * var(--pulse, 0))); }
+.anom::before { transform: scale(calc(1 + .1 * var(--pulse, 0))); }
+.pen-ring { position: absolute; left: -48px; top: -48px; width: 96px; height: 96px; border-radius: 50%; pointer-events: none;
+  border: 2px solid rgba(150, 28, 24, .85); box-shadow: 0 0 10px rgba(150, 28, 24, .45), inset 0 0 8px rgba(150, 28, 24, .3); }
+.pen-ring { opacity: calc(var(--fade, 1) * var(--o, 0) * (.6 + .4 * var(--pulse, 0))); }
+.tok.shen .hpen { position: absolute; left: 10px; top: 15px; width: 2px; height: 10px; background: #2c211c; border-top: 2px solid #b08a3a; transform: rotate(18deg); }
+.tok.shen .arm { position: absolute; left: 9px; top: 12px; width: 11px; height: 2px; background: var(--cl); transform-origin: 0 50%; transform: rotate(calc(80deg - var(--rec, 0) * 150deg)); }
+/* the single inscription, shown only at the instant the hold completes */
+#inscr { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 6; text-align: center; pointer-events: none; color: #f6e7bf; text-shadow: 0 2px 12px #000, 0 0 3px #000; width: min(90vw, 720px); }
+#inscr .zh { display: block; font-size: 34px; letter-spacing: .12em; }
+#inscr .en { display: block; font-size: 17px; font-style: italic; margin-top: 4px; }
+.echo > div { display: block; }
+.echo .last { display: none; }
+#dock[data-last="true"] .echo .last { display: block; }
+.status .zh { margin-right: 8px; }
+@media (max-width: 480px) { .fact .zh { font-size: 17px; } .fact .en { font-size: 11px; } .scrubL input { width: 90px; } #head span { display: none; } #inscr .zh { font-size: 26px; } }

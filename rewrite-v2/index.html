@@ -22,10 +22,12 @@
   <span>Drag to orbit · wheel to zoom</span>
 </header>
 
+<div id="inscr" aria-live="polite" style="display:none"></div>
+
 <section id="dock" data-state="OLD" data-echo="false">
   <div class="fact" aria-live="polite">
-    <p class="zh" id="factZh" lang="zh">灰堡市建于永昌四十二年。</p>
-    <p class="en" id="factEn">City of Ashmere founded in year 42.</p>
+    <p class="zh" id="factZh" lang="zh">永昌四十二年春，史官沈砚率三十二人至灰堡，筑城，立册。</p>
+    <p class="en" id="factEn">In the spring of Yongchang 42, the archivist Shen Yan led thirty-two people to Ashmere. They raised the city and began its roll.</p>
   </div>
   <div class="ctl">
     <button id="penBtn" type="button">Hold to rewrite <kbd>Space</kbd></button>
@@ -34,11 +36,11 @@
     <label class="scrubL">old <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="old to new world"> new</label>
     <button id="reduceBtn" type="button" aria-pressed="false">Reduced motion</button>
   </div>
-  <div class="echo" id="echo" lang="zh">
-    <span class="zh">他记得永昌四十二年。</span>
-    <span class="en">Margin note: “He remembers year 42.” The one token the rewrite did not unwrite is the scribe who set the line down.</span>
+  <div class="echo" id="echo">
+    <div><span class="zh" lang="zh">他记得三十二个名字，一个不少。</span><span class="en">Margin note: “He remembers thirty-two names. None is missing.”</span></div>
+    <div class="last"><span class="zh" lang="zh">其一，执笔者。</span><span class="en">One of them holds the pen.</span></div>
   </div>
-  <div class="status" id="status">The old city. Hold to write.</div>
+  <div class="status" id="status"><span class="zh" id="statusZh" lang="zh">旧城在页上。按住落笔，改写这一句。</span> <span class="en" id="statusEn">The old city stands on the page. Hold to rewrite the line.</span></div>
 </section>
 
 <script src="core.js"></script>
