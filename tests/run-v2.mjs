@@ -1,6 +1,6 @@
 // Unit tests for rewrite-v2/core.js plus a syntax check of every V2 script. Usage: node tests/run-v2.mjs
 import { createRequire } from 'node:module'; import { execSync } from 'node:child_process';
-import assert from 'node:assert/strict';
+import assert from 'node:assert/strict'; import fs from 'node:fs';
 const require = createRequire(import.meta.url);
 const C = require('../rewrite-v2/core.js');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok -', name); };
@@ -177,5 +177,12 @@ t('the extra red-hat figure exists in the world, is not one of the 32, never fol
   for (let x = 0; x <= 1.001; x += 0.1) assert.equal(C.itemValue(ex[0], x), 0);
   assert.ok(!W.items.some((b) => b.kind === 'building' && ex[0].x > b.x - 6 && ex[0].x < b.x + b.w + 6 && ex[0].y > b.y - 6 && ex[0].y < b.y + b.d + 6), 'no building covers the plaza centre');
   assert.ok(!W.items.some((p) => p.kind === 'person' && p !== ex[0] && Math.hypot(p.x - ex[0].x, p.y - ex[0].y) < 20), 'nobody else stands on it');
+});
+t('repo hygiene: MIT LICENSE for M1012-w0917, .kiro steering and specs, nothing ignores them', () => {
+  const lic = fs.readFileSync('LICENSE', 'utf8'); assert.ok(lic.includes('MIT License') && lic.includes('M1012-w0917'));
+  assert.ok(fs.statSync('.kiro/steering').isDirectory() && fs.statSync('.kiro/specs').isDirectory());
+  for (const f of ['requirements.md', 'design.md', 'tasks.md']) assert.ok(fs.existsSync('.kiro/specs/huibao-huce/' + f));
+  assert.ok(fs.existsSync('.kiro/steering/huibao-huce.md'));
+  if (fs.existsSync('.gitignore')) assert.ok(!/kiro|LICENSE/i.test(fs.readFileSync('.gitignore', 'utf8')));
 });
 console.log(n + ' passed');

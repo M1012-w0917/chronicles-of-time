@@ -268,3 +268,9 @@ body.reduced .pool { animation: none; }
 .scribe .txt .hui::before, .scribe .txt .hui::after { display: block; }
 .txt .hui::after { left: 100%; top: 62%; width: 7px; height: 4px; margin-left: 1px; border-radius: 50%; background: #7a1a14; box-shadow: 4px 1px 0 -1px #2a0f0c; }
 .txt .hui::before { left: calc(100% + 7px); top: 58%; width: 3px; height: 17px; background: linear-gradient(#2c211c 78%, #b08a3a 78%); transform-origin: 50% 100%; transform: rotate(-52deg); }
+
+/* the extra figure must read at the default camera: a wide red hat, a red coat and a red-edged base */
+.tok.extra .hd { left: 0; width: 12px; height: 9px; }
+.tok.extra .hd.hat.red { background: #d12a1e; box-shadow: inset -1px -1px 0 rgba(0, 0, 0, .3), 0 -2px 0 #8d140e, 0 0 6px 1px rgba(210, 40, 28, .8); border-radius: 50% 50% 10% 10%; }
+.tok.extra .bd { top: 9px; background: #8f2a22; }
+.tok.extra .base { left: -9px; top: -9px; width: 18px; height: 18px; background: radial-gradient(circle, #d8b360 30%, #b3261e 60%, rgba(179, 38, 30, 0) 72%); }

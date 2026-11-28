@@ -172,9 +172,18 @@ const y0 = (await S(pg)).yaw;
 await pg.mouse.move(800, 300); await pg.mouse.down(); await pg.mouse.move(1000, 300, { steps: 6 }); await pg.mouse.up(); await pg.waitForTimeout(100);
 assert.ok(Math.abs((await S(pg)).yaw - y0) > 20); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(100); assert.ok((await S(pg)).zoom > 1.05); ok('drag orbits, wheel zooms');
 
-// 375 px wide: no horizontal scroll, over the new copy
-const mc = await b.newContext({ viewport: { width: 375, height: 800 } }); const mp = await open(BASE + '?record=1', mc);
-assert.ok(await mp.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'no horizontal scroll at 375'); assert.equal((await S(mp)).roll, 2); ok('375 px: no horizontal scroll');
+// 375 px wide: no horizontal scroll in the old, new and residue states, dock buttons reachable
+const mc = await b.newContext({ viewport: { width: 375, height: 812 } });
+for (const qs of ['?t=0', '?t=1', '?record=1', '?residue=1&t=0']) {
+  const mp = await open(BASE + qs, mc);
+  assert.ok(await mp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no horizontal scroll at 375 for ' + qs);
+  const reach = await mp.evaluate(() => ['penBtn', 'undoBtn', 'compareBtn', 'reduceBtn'].map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth; }));
+  assert.deepEqual(reach, [true, true, true, true], 'dock buttons on screen at 375 for ' + qs);
+  if (qs === '?record=1') assert.equal((await S(mp)).roll, 2);
+  if (qs.startsWith('?residue')) assert.equal((await S(mp)).extraVisible, true);
+  await mp.close();
+}
+ok('375 px: no horizontal scroll in old, new, record and residue states; dock buttons reachable');
 
 // reduced motion: only held keyframes, ghost crossfade, same model
 const rc = await b.newContext({ viewport: { width: 1600, height: 900 }, reducedMotion: 'reduce' });
@@ -189,6 +198,9 @@ assert.ok(await rp.evaluate(() => window.__ghost), 'crossfade ghost layer used')
 assert.equal((await S(rp)).state, 'NEW'); assert.equal((await S(rp)).counts.buildings, 0);
 await rp.waitForFunction(() => window.__slice.getState().record === 1, null, { timeout: 40000 });
 const rr = await S(rp); assert.equal(rr.roll, 2); assert.equal(rr.litIndex, -1); assert.equal(rr.rollIdx, 32); assert.equal(await rp.evaluate(() => document.querySelectorAll('.imp.lit').length), 0); ok('reduced motion: roll held at 32, no pulses, ends at 册载：二人'); ok('reduced motion reaches the same new world');
+const anim = await rp.evaluate(() => ['.imp', '.anom', '.pen-ring', '.roll', '.tok.shen .arm'].map((q) => { const e = document.querySelector(q); const c = getComputedStyle(e); return [q, c.animationName, c.transitionDuration]; }));
+for (const [q, an, td] of anim) { assert.equal(an, 'none', q + ' has no CSS animation'); assert.ok(/^(0s)(, 0s)*$/.test(td), q + ' has no transition: ' + td); }
+assert.equal(await rp.evaluate(() => document.body.classList.contains('reduced')), true); ok('reduced motion: the roll call and record elements run no CSS animation or transition');
 assert.deepEqual(rp.errs, []);
 const tp = await open(BASE + '?reduced=0', rc); assert.equal((await S(tp)).reduced, false);
 await tp.click('#reduceBtn'); assert.equal((await S(tp)).reduced, true); ok('reduced-motion toggle works');

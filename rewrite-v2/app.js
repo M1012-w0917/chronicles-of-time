@@ -254,7 +254,7 @@
         if (it.imp) { const io = C.smooth(C.progress(val, 0.55, 0.4)); setV(it.imp, '--o', io.toFixed(3)); it.imp.style.display = io < 0.01 ? 'none' : ''; }
         it.el.style.display = o < 0.01 || (it.extra && !machine.residue) ? 'none' : '';
         const heading = it.hero ? C.heroHeading(td, hh) : it.extra ? 180 : it.face * 40;
-        const s = it.hero ? hsH.scale : 1;
+        const s = it.hero ? hsH.scale : it.extra ? 1.7 : 1;
         it.el.style.transform = 'translate3d(' + it.x + 'px,' + it.y + 'px,0) rotateZ(' + (-yaw + heading).toFixed(2) + 'deg) scale(' + s.toFixed(3) + ')';
         if (it.hero) {
           const ring = it.el.querySelector('.ring'); setV(ring, '--o', hsH.ring.toFixed(3));
@@ -306,8 +306,10 @@
     // after the record stage starts the pen lies where it ended its path (the red ring is drawn under it)
     const lying = v.record > 0.01;
     pen.style.display = ps.visible < 0.5 && !lying ? 'none' : '';
-    pen.style.transform = 'translate3d(' + px.toFixed(1) + 'px,' + py + 'px,' + (lying ? 3 : 3 + ps.lift).toFixed(1) + 'px) rotateZ(-38deg) rotateY(-30deg)';
-    penRing.style.transform = 'translate3d(' + (-266 + 54) + 'px,' + (314 - 42) + 'px,2.6px)';
+    // at rest the pen lies on the table beside the spine, clear of every printed line, with the red ring directly under its nib
+    pen.style.transform = lying ? 'translate3d(-660px,210px,-37px) rotateZ(-90deg)'
+      : 'translate3d(' + px.toFixed(1) + 'px,' + py + 'px,' + (3 + ps.lift).toFixed(1) + 'px) rotateZ(-38deg) rotateY(-30deg)';
+    penRing.style.transform = 'translate3d(-660px,150px,-40.5px)';
 
     // 2D dock
     const showNew = td >= 0.15;

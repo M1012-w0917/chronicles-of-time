@@ -22,7 +22,72 @@ node tests/shoot-v2.mjs      # docs/screenshots/v2-*.jpg
 node tests/record-v2.mjs     # rewrite-v2/evidence/video/v2-interaction.webm
 ```
 
-Evidence: `docs/screenshots/v2-01-initial.jpg` to `v2-06-reduced.jpg` and `rewrite-v2/evidence/video/v2-interaction.webm` (the old `docs/video/v2-flow.webm` was removed, it showed the pre-deepening look).
+Evidence: `docs/screenshots/v2-01-initial.jpg` to `v2-11-375.jpg` (see the list below). The previous round's `rewrite-v2/evidence/video/v2-interaction.webm` was deleted because its blob was unrecoverable and it showed the old script; a new recording is pending (see Known issues).
+
+## 灰堡户册 (current story)
+
+Premise: the old archivist Shen Yan wrote 「灰堡建城，三十二人随行」 himself. The player rewrites it to 「无人至灰堡」. Thirty-two people fold into the paper. Shen Yan cannot fold, because he wrote the line. He stands in the empty city and calls the roll, and the roll reaches the player. Book rule (never stated on screen): 凡改一事，不改最初写下它的人. Cost: 书取走你在书外的位置. Notes for contributors are in `.kiro/steering/huibao-huce.md` and `.kiro/specs/huibao-huce/`.
+
+### Copy (Chinese is primary and in the DOM, English captions beside it)
+
+| Where | 中文 | English |
+|---|---|---|
+| Left page, old | 永昌四十二年春，史官沈砚率三十二人至灰堡，筑城，立册。 | In the spring of Yongchang 42, the archivist Shen Yan led thirty-two people to Ashmere. They raised the city and began its roll. |
+| Left page, new | 永昌四十二年春，无人至灰堡。 | In the spring of Yongchang 42, no one came to Ashmere. |
+| Footer roll | 册载：三十三人 → 一人 → 二人（撤回后三十四人） | On the roll: thirty-three → one → two (thirty-four after undo) |
+| Margin note (in no one's hand) | 他记得三十二个名字，一个不少。 | He remembers thirty-two names. None is missing. |
+| Margin, last line | 其一，执笔者。 | One of them holds the pen. |
+| After undo | 多了一人。 | One too many. |
+| Hold completes (once per completed hold) | 既已写下，便将如此。 | So it is written, so it shall be. |
+
+### Five acts
+
+1. 户册: old city, Shen Yan at his study facing the page with a pen, footer 册载：三十三人 (33 paper people).
+2. 落笔: hold to write. Buildings press in row by row, each folded person lowers the count, down to 一人.
+3. 空城: stones, paper grass, 32 crease figures, Shen Yan faces away. Held about 3 s.
+4. 点名: Shen Yan turns after about 1.8 s, red ring, margin note. About 8 s later the roll call: 32 pulses, one crease figure lit each time (one `--pulse` CSS variable, one lit figure at a time).
+5. 记入: he points at the pen, a red ring opens under the pen, the footer changes to 二人. The pen then lies on the table beside the spine so the ring and pen cover no printed text.
+
+### Endings and reveal
+
+- A, do nothing: footer 册载：二人, last margin line 其一，执笔者。, the scene holds still.
+- B, Z: the city rises, footer 册载：三十四人, a red-hat paper figure (drawn larger, red hat and coat) stands at the plaza centre facing away, Shen Yan faces the camera, margin 多了一人。 The residue survives reload and a second Z. Scrubbing the slider does not create it.
+- Reveal, hold C: the old city with Shen Yan writing at his desk beside the 灰 glyph. Release returns to the new world.
+
+### Debug and test hooks
+
+`?roll=0..32` (roll call at index n), `?record=0..1` (record stage), `?residue=1` (residue world). `window.__slice` adds `setRoll`, `setRecord`, and `getState()` fields `roll`, `rollIdx`, `litIndex`, `record`, `residue`, `extraVisible`, `heroFacing`, `ringOn`, `inscriptionOn`, `inscription`.
+
+### Screenshots (`docs/screenshots/`)
+
+| File | Shows |
+|---|---|
+| v2-01-initial.jpg | Old city, 33 people, footer thirty-three |
+| v2-02-penDown.jpg | Pen down, hold part way |
+| v2-03-mid.jpg | Mid rewrite, buildings pressing in |
+| v2-04-new.jpg | Empty city, footer one |
+| v2-05-haunt.jpg | Shen Yan turned, red ring, margin note |
+| v2-06-reduced.jpg | Reduced motion, held new world |
+| v2-07-rollcall.jpg | Roll call at 12 of 32 |
+| v2-08-record.jpg | Record stage: pen and red ring on the table, footer two |
+| v2-09-compare.jpg | Hold C: old city |
+| v2-10-undo-residue.jpg | After undo: city risen, footer thirty-four, red-hat figure |
+| v2-10b-undo-residue-zoom.jpg | Same, zoomed to show the red-hat figure |
+| v2-11-375.jpg | 375 px wide, record stage |
+
+### Tests (final counts)
+
+`node tests/run-v2.mjs` 32 passed. `node tests/flow-v2.mjs` 36 passed (http and file://). `node tests/interaction-v2.mjs` 15 passed. The flow test covers the footer countdown, roll call, record stage, both endings, compare, residue persistence, 375 px width (old, new, record, residue; no horizontal scroll and the dock buttons on screen) and reduced motion (held roll, no CSS animation or transition on `.imp`, `.anom`, `.pen-ring`, `.roll`).
+
+### Known issues
+
+- No CJK font in the sandbox: Chinese renders blank in screenshots. It is verified through the DOM.
+- Performance: about 400 3D layers, about 6 fps in software GL. The roll call is driven by CSS variables with one lit impression at a time, but a real-GPU check is still outstanding.
+- The inscription 既已写下，便将如此。 shows on every completed hold, not once per session.
+- Optional beat 7 (camera slowly turns to put Shen Yan facing the screen) is not implemented.
+- The 1-minute demo video is not recorded. It must be recorded in a real-GPU browser. `tests/record-v2.mjs` and the old video belong to the previous round and were not run.
+- `rewrite-v2/evidence/{before,after,compare}` and `logs/` come from the previous round (book deepening, commit 408708f) and were not regenerated.
+- The red-hat figure is partly hidden by neighbouring buildings at the default camera; zoom or orbit shows it clearly.
 
 ## Controls
 
