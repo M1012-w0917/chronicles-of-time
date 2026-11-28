@@ -260,25 +260,34 @@
     const T = TIMING, S = T.reducedStageMs;
     const COL_TOTAL = COLOPHON.length * T.colLineMs;
     m.colDone = function () { return m.colT >= COL_TOTAL; };
+    const colStart = () => T.hauntDelayMs + (m.reduced ? S : T.hauntMs) + T.colDwellMs; // about 8 s after the haunting has finished
+    // signing needs the colophon finished and a full dwell in this pass, so a scarred (already written) colophon does not skip the wait
+    m.canSign = function () { return m.colDone() && m.hT >= colStart(); };
+    // leaving the new world by any route records what it already put on the page; colT stays at the lines the viewer actually saw
+    const leaveNew = () => {
+      if (m.state === 'NEW' || m.state === 'SIGNING') {
+        if (hauntState(m.haunt).seal > 0) m.scars.seal = true;
+        if (m.colT > 0) m.scars.colophon = true;
+      }
+      m.sw = 0; m.driftT = 0; m.drift = 0;
+    };
     m.press = function () {
       if (m.state === 'OLD' && !m.compare) { m.state = 'WRITING'; }
-      else if (m.state === 'NEW' && !m.compare && m.colDone() && !m.signed) m.state = 'SIGNING'; // hold the pen over the blank
+      else if (m.state === 'NEW' && !m.compare && m.canSign() && !m.signed) m.state = 'SIGNING'; // hold the pen over the blank
     };
     m.release = function () { if (m.state === 'WRITING') m.state = 'OLD'; else if (m.state === 'SIGNING') m.state = 'NEW'; }; // too early: the hand lifts, w or sw decays
     m.undo = function () {
       if (m.state === 'NEW' || m.state === 'SIGNING' || m.state === 'SCRUB' || (m.state === 'REWRITING' && m.t > 0)) {
         // undo is not free: whatever the new world already put on the page stays behind in the old one
-        if (m.state === 'NEW' || m.state === 'SIGNING') {
-          if (hauntState(m.haunt).seal > 0) m.scars.seal = true;
-          if (m.colT > 0) { m.scars.colophon = true; m.colT = COL_TOTAL; }
-        }
-        m.state = 'UNDOING'; m.tm = 0; m.hT = 0; m.haunt = 0; m.sw = 0; m.driftT = 0; m.drift = 0;
+        leaveNew();
+        m.state = 'UNDOING'; m.tm = 0; m.hT = 0; m.haunt = 0;
       }
     };
     m.setCompare = function (b) { m.compare = !!b; };
     m.scrub = function (v) {
       if (m.signed) return; // a signature cannot be scrubbed away
       v = clamp(v); m.t = v; m.tm = 0;
+      if (v < 1) { leaveNew(); if (v <= 0 && (m.scars.seal || m.scars.colophon)) m.ending = 'B'; }
       if (v >= 1) { m.state = 'NEW'; m.settled = 'new'; m.w = 1; } else if (v <= 0) { m.state = 'OLD'; m.settled = 'old'; m.w = 0; m.hT = 0; m.haunt = 0; } else { m.state = 'SCRUB'; m.w = 1; m.hT = 0; m.haunt = 0; }
     };
     m.forceHaunt = function (h) { m.hT = T.hauntDelayMs + T.hauntMs * clamp(h); m.haunt = clamp(h); };
@@ -303,7 +312,7 @@
           m.hT += dt;
           const x = m.hT - T.hauntDelayMs;
           m.haunt = m.reduced ? (x < 0 ? 0 : x < S ? 0.5 : 1) : smooth(x / T.hauntMs);
-          const start = T.hauntDelayMs + (m.reduced ? S : T.hauntMs) + T.colDwellMs; // about 8 s after the haunting has finished
+          const start = colStart();
           if (m.hT >= start) m.colT = m.reduced ? COL_TOTAL : Math.max(m.colT, Math.min(COL_TOTAL, m.hT - start));
           if (m.colDone()) m.driftT += dt;
           m.drift = m.colDone() ? (m.reduced ? 1 : smooth(m.driftT / T.driftMs)) : 0;

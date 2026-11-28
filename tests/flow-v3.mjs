@@ -207,6 +207,22 @@ async function toNewWorld(c, url, reduced) {
   await p3.keyboard.down('c'); await until(p3, () => window.__slice.getState().c === 1 && window.__slice.getState().scribe.look > 0.99); assert.ok((await S(p3)).scribe.alpha > 0.99); await p3.keyboard.up('c'); ok('compare still shows the painter');
   assert.deepEqual(p3.errs, []); await c3.close();
 
+  // scrub and partial undo: the same scars as undo, and only lines the viewer saw
+  const c5 = await b.newContext({ viewport: { width: 1600, height: 900 } });
+  const p5 = await toNewWorld(c5, BASE + '?fresh=1'); await holdMist(p5);
+  while ((await S(p5)).colophon.lines[0] === 0) await adv(p5, 200);
+  const half = (await S(p5)).colophon.lines; assert.ok(half[0] > 0 && half[1] === 0);
+  await p5.evaluate(() => window.__slice.setProgress(0)); await p5.waitForTimeout(200);
+  const sc = await S(p5); assert.equal(sc.state, 'OLD'); assert.equal(sc.sign.scars.colophon, true); assert.equal(await p5.getAttribute('#colophon', 'data-kept'), 'true'); assert.equal(sc.sign.sw, 0);
+  ok('scrubbing back to the old painting leaves the colophon marked as kept, with no stale signing state');
+  await p5.evaluate(() => window.__slice.setProgress(1)); await adv(p5, 300);
+  const p6 = await toNewWorld(await b.newContext({ viewport: { width: 1600, height: 900 } }), BASE + '?fresh=1'); await holdMist(p6);
+  while ((await S(p6)).colophon.lines[0] === 0) await adv(p6, 200);
+  await p6.keyboard.press('z'); await until(p6, () => window.__slice.getState().state === 'OLD', 30000); await adv(p6, 300);
+  const pu = await S(p6); assert.equal(pu.colophon.lines[1], 0); assert.equal(pu.colophon.lines[3], 0); assert.equal(pu.colophon.done, false);
+  assert.deepEqual((await colTexts(p6)).map((x) => x[0]).slice(1), ['', '', '']); ok('undo at a half written colophon does not write the lines nobody saw');
+  assert.deepEqual(p5.errs, []); assert.deepEqual(p6.errs, []); await c5.close();
+
   // reduced motion: the colophon appears whole, no pen travel animation, signing resolves in stages
   const c4 = await b.newContext({ viewport: { width: 1600, height: 900 }, reducedMotion: 'reduce' });
   const p4 = await toNewWorld(c4, BASE + '?fresh=1'); assert.equal((await S(p4)).reduced, true);

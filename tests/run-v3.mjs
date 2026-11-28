@@ -141,6 +141,24 @@ t('undo during the first moments of the new world leaves no scar; undo after the
   const a = C.createMachine(); toNew(a); a.undo(); run(a, 5000); assert.equal(a.ending, null); assert.deepEqual(a.scars, { seal: false, colophon: false });
   const b = C.createMachine(); toNew(b); run(b, 1800 + 7500 * 0.9); b.undo(); run(b, 5000); assert.equal(b.ending, 'B'); assert.deepEqual(b.scars, { seal: true, colophon: false });
 });
+t('scrub back to the old painting after the colophon has started records the scar and drops signing state', () => {
+  const m = C.createMachine(); toNew(m); run(m, 9300 + 8000 + 2500); assert.ok(m.colT > 0 && !m.colDone());
+  const kept = m.colView(); m.scrub(0); assert.equal(m.state, 'OLD'); assert.equal(m.scars.colophon, true); assert.equal(m.ending, 'B'); assert.deepEqual(m.colView(), kept, 'the lines already written stay as they were');
+  assert.equal(m.sw, 0); assert.equal(m.drift, 0);
+});
+t('undo at a half written colophon keeps only the lines the viewer saw', () => {
+  const m = C.createMachine(); toNew(m); run(m, 9300 + 8000 + 1100); const before = m.colView(); assert.ok(before[0] > 0 && before[0] < 1 && before[1] === 0);
+  m.undo(); run(m, 5000); assert.equal(m.state, 'OLD'); assert.equal(m.scars.colophon, true); assert.deepEqual(m.colView(), before); assert.equal(m.colDone(), false);
+});
+t('scrubbing away mid-signature lifts the pen: sw is cleared and the early scar is recorded', () => {
+  const m = C.createMachine(); toNew(m); run(m, 40000); m.press(); run(m, 600); assert.ok(m.sw > 0);
+  m.scrub(0.5); assert.equal(m.state, 'SCRUB'); assert.equal(m.sw, 0); assert.equal(m.signed, false);
+});
+t('after an undo the next pass still needs its own dwell before signing is available', () => {
+  const m = C.createMachine(); toNew(m); run(m, 40000); m.undo(); run(m, 5000); assert.ok(m.colDone(), 'the colophon stays written');
+  toNew(m); run(m, 500); m.press(); assert.equal(m.state, 'NEW', 'no dwell yet, so no signing');
+  run(m, 40000); m.press(); assert.equal(m.state, 'SIGNING');
+});
 t('reduced motion: colophon appears whole, no drift ramp, signing jumps to the end', () => {
   const m = C.createMachine({ reduced: true }); toNew(m);
   run(m, 1800 + 1500 + 8000 + 100); assert.deepEqual(m.colView(), [1, 1, 1, 1]); assert.equal(m.drift, 1);

@@ -179,7 +179,7 @@
     UNDOING: { zh: '撤回中：旧城正在回来。', en: 'Undoing: the old city comes back.' },
     NEW: { zh: '苇渡无城。河水照旧流。', en: 'There is no city at Reedford. The river runs where it ran.' },
     HAUNT: { zh: '这里的城门已从史书中划去。有人仍走在那条路上。', en: 'The gate that stood here was struck from the record. Someone still walks its road.' },
-    SIGNING: null, SIGNED: null, ENDED: null, // reuse the existing lines: no new copy beyond the script
+    SIGNING: null, SIGNED: null, ENDED: null, // reuse the lines of the state they follow (the status lines for HAUNT, NEW, SCRUB, UNDOING and COMPARE are new copy, not from the script)
     SCRUB: { zh: '介于两幅画之间。', en: 'Between the two paintings.' },
     COMPARE: { zh: '对照中：这是改写之前的城。', en: 'Comparing: this is the city before the rewrite.' },
   };
