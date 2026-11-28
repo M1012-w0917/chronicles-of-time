@@ -26,7 +26,7 @@
   if (m.state === 'OLD' && (m.scars.seal || m.scars.colophon)) m.ending = 'B'; // scars restored from an earlier visit
 
   // ---- layout and layers (rebuilt on resize) ----
-  let sc = 1, cover = 1, offX = 0, offY = 0, R = 1, SW = 0, SHT = 0, GW = 176, GH = 100;
+  let sc = 1, cover = 1, offX = 0, baseOffX = 0, pan = 0, offY = 0, R = 1, SW = 0, SHT = 0, GW = 176, GH = 100;
   let paper, fibre, planes = [], mist = [], sealImg, tmp, fields = [], penStamps = [];
   let cursor = 0, tmax = 0, lastStamp = null, lastStampAt = 0;
   const maskC = [P.mk(GW, GH), P.mk(GW, GH), P.mk(GW, GH), P.mk(GW, GH)];
@@ -38,7 +38,7 @@
     sc = Math.min(1, 1600 / vw);
     scene.width = ghost.width = Math.round(vw * sc); scene.height = ghost.height = Math.round(vh * sc);
     cover = Math.max(scene.width / W.w, scene.height / W.h); R = Math.min(1, cover);
-    offX = (scene.width - W.w * cover) / 2; offY = (scene.height - W.h * cover) / 2;
+    offX = baseOffX = (scene.width - W.w * cover) / 2; offY = (scene.height - W.h * cover) / 2;
     SW = Math.round(SH.w * R); SHT = Math.round(SH.h * R);
     paper = P.mk(scene.width, scene.height); fibre = P.mk(scene.width, scene.height); P.paintPaper(paper, fibre, 3);
     tmp = P.mk(SW, SHT);
@@ -236,7 +236,10 @@
     const bump = Math.exp(-Math.pow((td - 0.45) / 0.25, 2));
     for (let j = 0; j < 4; j++) mistA[j] = C.clamp(0.28 + 0.4 * depth + 0.55 * bump, 0, 0.95);
 
-    const sig = [td.toFixed(4), m.haunt.toFixed(3), v.w.toFixed(3), reduced ? 1 : 0, tmax.toFixed(3)].join('|');
+    // narrow screens crop the painter off the left edge; while C is held the view pans just enough to bring him (feet at least 110 css px in) on screen, never past the world's left edge
+    const scribeX = baseOffX + C.SCRIBE.x * cover, panMax = Math.max(0, -baseOffX); pan = C.clamp(110 * sc - scribeX, 0, panMax) * (reduced ? (m.c >= 1 ? 1 : 0) : C.smooth(m.c));
+    offX = baseOffX + pan;
+    const sig = [td.toFixed(4), pan.toFixed(1), m.haunt.toFixed(3), v.w.toFixed(3), reduced ? 1 : 0, tmax.toFixed(3)].join('|');
     if (reduced && sig === lastSig && !dirty) { domSync(v, now, dt); return requestAnimationFrame(frame); }
     if (reduced && (Math.abs(td - lastTd) > 0.01 || Math.abs(m.haunt - lastHaunt) > 0.01) && lastTd >= 0) { // staged change: short crossfade from the held frame
       gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.drawImage(scene, 0, 0); ghostA = 1; ghost.classList.add('on');
@@ -351,6 +354,7 @@
     if (echo !== lastEcho) { lastEcho = echo; setStatus(); }
     slip.dataset.echo = dock.dataset.echo = String(echo);
     slip.dataset.signed = String(m.signed);
+    slip.dataset.compare = String(m.c > 0.02); // on narrow screens the strip fades while C is held so the enlarged painter is not covered
     if (m.state !== lastStateSeen) { lastStateSeen = m.state; setStatus(); } // the status line follows every state change, e.g. UNDOING to OLD
     syncColophon();
     if (narrowMQ.matches) layoutSlip(); // the dock wraps and its status line changes height
@@ -406,7 +410,7 @@
         state: m.state, settled: m.settled, t: m.t, td: v.td, w: m.w, c: m.c, haunt: m.haunt, reduced: m.reduced,
         figurePlane: FIGURE_PLANE, heroHeading: hv.heading, figurePos: C.figureAt(m.haunt), vanished: { x: C.VANISHED.x, y: C.VANISHED.y }, seal: hv.seal * hvis, figure: hv.figure * hvis, margin: hv.margin,
         painted: cursor, totalStamps: NEW.length, tmax, planes: planes.map((_, p) => planeMode(p, v.td)), offsets: offs.slice(), mist: mistA.slice(),
-        scribe: Object.assign({ x: C.SCRIBE.x, y: C.SCRIBE.y }, scribeState(v.td), { screenH: C.SCRIBE.h * scribeState(v.td).scale * cover / sc }), inscribed, plateWash: 1 - parseFloat($('plate').style.getPropertyValue('--pn') || '1'),
+        scribe: Object.assign({ x: C.SCRIBE.x, y: C.SCRIBE.y }, scribeState(v.td), { screenH: C.SCRIBE.h * scribeState(v.td).scale * cover / sc, screenX: toScreen(C.SCRIBE.x, C.SCRIBE.y, offs[2])[0], screenY: toScreen(C.SCRIBE.x, C.SCRIBE.y, offs[2])[1], pan: pan / sc }), inscribed, plateWash: 1 - parseFloat($('plate').style.getPropertyValue('--pn') || '1'),
         pathCut: hv.path * hvis, cutShapes: Object.assign({}, P.cutLog), fibre: { seed: 91, dirAt: C.fibreDir(800, 450) },
         foldVisible: foldFlags(),
         colophon: { lines: m.colView(), written: colLines.map((e) => e.firstChild.textContent), done: m.colDone(), drift: m.drift, driftPx: C.DRIFT_PX * m.drift, lastLine: colLines[colLines.length - 1].firstChild.textContent },

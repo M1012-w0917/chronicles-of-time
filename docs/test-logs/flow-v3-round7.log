@@ -12,7 +12,7 @@ ok - the old gate roofs, doorway and wall rhythm are cut back to paper along the
 ok - pixel check: the cut roofs and crenel run at the wall top change the screen, the control patch does not
 ok - status line ties the figure to the rewritten gate
 ok - figure turns to face you, seal lands, margin note appears only after the rewrite
-# compare fingerprint distance: to old 5.81, to new 30.41
+# compare fingerprint distance: to old 9.56, to new 27.44
 ok - hold C compares, release returns
 ok - no cut path in the old world
 ok - folded page: frame, crease, fore-edge, fish-tails and margin are on screen
@@ -48,6 +48,8 @@ ok - reduced motion: whole colophon shown at once, no mask animation; the 20 px 
 ok - reduced motion: signing reaches ending A in stages
 ok - 375x700: slip and card inside the viewport above the dock, status visible, one row of text, no horizontal scroll
 ok - 375: pressing the card starts WRITING, release cancels
+ok - 375: holding C pans the view so the enlarged painter (head raised) is on screen, not under the slip or the dock
+ok - 375: the slip strip fades out while C is held (painter fully visible) and returns on release
 ok - slip stays in the viewport after the rewrite (with the margin note) and at 320 wide
 ok - 1440: the vertical sentence is one column
 ok - hold C: the painter is drawn about 4x (over 40 px tall at 1440) with his head raised; release returns him to size
@@ -57,4 +59,4 @@ ok - reduced motion reaches the same new world, no parallax
 ok - reduced-motion toggle works
 ok - no console errors over http
 ok - works from file://
-58 passed
+60 passed

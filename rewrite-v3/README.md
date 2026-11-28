@@ -110,7 +110,7 @@ V4 and V5 rows describe their stated concepts; see their own READMEs for details
 ## Round 7 changes
 
 * Narrow screens (700 px and below): the slip becomes a horizontal strip under the book and above the dock (JS sets its bottom from the dock height), and the status line is shown in the dock at every width. The 16 px vertical slip on wide screens is a single column. Asserted at 375x700 and 320 wide.
-* Hold C: the tiny painter is drawn 4x (anchored at his feet) while the old city is shown, so his raised head and brush can be read; `getState().scribe` has `scale` and `screenH`. Reduced motion applies the size at once.
+* Hold C: the tiny painter is drawn 4x (anchored at his feet) while the old city is shown, so his raised head and brush can be read; `getState().scribe` has `scale` and `screenH`. Reduced motion applies the size at once. On narrow screens the crop leaves him off the left edge, so while C is held the view pans just enough to put his feet at least 110 css px in (`scribe.pan`, 0 at 1440), and the narrow slip strip fades out so it cannot cover him. With his head raised he holds the brush out, tip up.
 * Ending A has its own quiet status ("观者已署。画面安静，不再动。" / "Signed. The picture is quiet now."), no red echo styling, and the struck line is removed from the signed slip.
 * Scars (and the colophon progress) are kept in localStorage key `v3ink.scars`, so ending B survives a reload.
 * Evidence: `docs/screenshots/v3g-*.jpg`, logs `docs/test-logs/*-round7.log`.

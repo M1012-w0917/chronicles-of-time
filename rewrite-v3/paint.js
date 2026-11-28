@@ -246,9 +246,11 @@
     ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(k, k);
     ctx.fillStyle = ink(0.82); ctx.beginPath(); ctx.moveTo(-4.5, 0); ctx.lineTo(-2.2, -9); ctx.lineTo(2.2, -9); ctx.lineTo(4.5, 0); ctx.closePath(); ctx.fill(); // robe
     ctx.strokeStyle = ink(0.85); ctx.lineWidth = 1.1; ctx.lineCap = 'round'; // arm and brush
-    const hx = 5 - 1.5 * l, hy = -14 + 8 * l;
+    const hx = 5 + 1 * l, hy = -14 + 7 * l; // bowed: hand up at the work; looking up: hand at the chest, brush held out tip up so it reads when he is drawn large
     ctx.beginPath(); ctx.moveTo(1.5, -8); ctx.lineTo(hx, hy); ctx.stroke();
-    ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 3.2 * (1 - l), hy - 5.5 * (1 - l) - 1.5 * l); ctx.stroke();
+    const bx = hx + 3.2 * (1 - l) + 2.6 * l, by = hy - 5.5 * (1 - l) - 5.5 * l;
+    ctx.lineWidth = 0.7 + 0.2 * l; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(bx, by); ctx.stroke();
+    if (l > 0.02) { ctx.globalAlpha = alpha * l; ctx.fillStyle = ink(0.9); ctx.beginPath(); ctx.ellipse(bx + 0.35, by - 0.7, 0.75, 1.3, 0.45, 0, 6.283); ctx.fill(); ctx.globalAlpha = alpha; } // the inked tip
     ctx.save(); ctx.translate(0, -11); ctx.rotate(-0.55 * (1 - l) * 0.5 + 0.18 * l);
     ctx.fillStyle = ink(0.9); ctx.beginPath(); ctx.moveTo(-5.4, 1.2); ctx.lineTo(0, -3.8); ctx.lineTo(5.4, 1.2); ctx.closePath(); ctx.fill(); // hat
     if (l > 0.02) { ctx.globalAlpha = alpha * l; ctx.fillStyle = 'rgb(' + PAPER + ')'; ctx.beginPath(); ctx.ellipse(0, 3.2, 2.5, 2.9, 0, 0, 6.283); ctx.fill(); ctx.fillStyle = ink(0.9); ctx.fillRect(-1.5, 2.6, 0.8, 0.8); ctx.fillRect(0.8, 2.6, 0.8, 0.8); }

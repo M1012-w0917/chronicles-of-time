@@ -264,6 +264,18 @@ async function toNewWorld(c, url, reduced) {
   assert.equal((await S(np)).state, 'WRITING'); await np.mouse.up(); assert.equal((await S(np)).state, 'OLD'); ok('375: pressing the card starts WRITING, release cancels');
   await np.keyboard.down('Space'); await until(np, () => window.__slice.getState().state === 'REWRITING'); await np.keyboard.up('Space'); await np.evaluate(() => window.__slice.advance(12000)); await until(np, () => window.__slice.getState().state === 'NEW'); await np.waitForTimeout(400);
   await np.evaluate(() => window.__slice.advance(2000)); await np.waitForTimeout(2200);
+  await np.keyboard.down('c'); await until(np, () => window.__slice.getState().c === 1); await np.waitForTimeout(1200);
+  const nsc = (await S(np)).scribe, nsl = await np.evaluate(() => { const e = document.getElementById('slip'); const r = e.getBoundingClientRect(); return { op: parseFloat(getComputedStyle(e).opacity), pe: getComputedStyle(e).pointerEvents, top: r.top, bottom: r.bottom }; });
+  assert.ok(nsc.scale >= 3 && nsc.screenH > 25 && nsc.look > 0.95, '375 painter enlarged: ' + JSON.stringify(nsc)); assert.ok(nsl.op < 0.05 && nsl.pe === 'none', '375: the slip strip is hidden while C is held so it cannot cover the painter: ' + JSON.stringify(nsl));
+  { const pr = { left: nsc.screenX - 0.4 * nsc.screenH, right: nsc.screenX + 0.6 * nsc.screenH, top: nsc.screenY - nsc.screenH, bottom: nsc.screenY };
+    const dk = await np.evaluate(() => document.getElementById('dock').getBoundingClientRect().toJSON()), sr = await np.evaluate(() => document.getElementById('slip').getBoundingClientRect().toJSON());
+    const over = (a, q) => a.left < q.right && a.right > q.left && a.top < q.bottom && a.bottom > q.top;
+    assert.ok(nsc.pan > 0 && pr.left >= 50 && pr.right <= 375 && pr.top >= 0 && !over(pr, dk), '375: the enlarged painter is on screen, clear of the book edge and the dock: ' + JSON.stringify({ pr, dk }));
+    assert.ok(!over(pr, sr) || nsl.op < 0.05, '375: the painter rect is not under a visible slip: ' + JSON.stringify({ pr, sr })); }
+  ok('375: holding C pans the view so the enlarged painter (head raised) is on screen, not under the slip or the dock');
+  await np.keyboard.up('c'); await until(np, () => window.__slice.getState().c === 0); await np.waitForTimeout(700);
+  assert.equal((await S(np)).scribe.pan, 0, '375: release pans back');
+  assert.ok(await np.evaluate(() => parseFloat(getComputedStyle(document.getElementById('slip')).opacity) > 0.95)); ok('375: the slip strip fades out while C is held (painter fully visible) and returns on release');
   gm = await geo(np); assert.ok(inside(gm.slip, gm.vw, gm.vh) && gm.slip.bottom <= gm.dock.top + 0.5 && gm.zhOld.height < 40, 'new slip with margin note still fits: ' + JSON.stringify(gm));
   await np.setViewportSize({ width: 320, height: 640 }); await np.waitForTimeout(600); gm = await geo(np);
   assert.ok(inside(gm.slip, gm.vw, gm.vh) && gm.sw <= gm.vw && gm.slip.bottom <= gm.dock.top + 0.5, '320 wide: ' + JSON.stringify(gm));
@@ -278,7 +290,7 @@ async function toNewWorld(c, url, reduced) {
   let sc0 = (await S(dp)).scribe; assert.ok(sc0.scale === 1 && sc0.alpha < 0.01);
   await dp.keyboard.down('c'); await dp.waitForTimeout(2600); const sc1 = (await S(dp)).scribe;
   assert.ok(sc1.look > 0.95 && sc1.scale >= 3 && sc1.alpha > 0.99 && sc1.screenH > 40, 'painter enlarged and looking up while C is held: ' + JSON.stringify(sc1));
-  await dp.keyboard.up('c'); await until(dp, () => window.__slice.getState().c === 0); await dp.waitForTimeout(300); const sc2 = (await S(dp)).scribe; assert.ok(sc2.scale === 1 && sc2.look === 0, JSON.stringify(sc2));
+  assert.equal(sc1.pan, 0, '1440: no pan, the painter is already on screen');   await dp.keyboard.up('c'); await until(dp, () => window.__slice.getState().c === 0); await dp.waitForTimeout(300); const sc2 = (await S(dp)).scribe; assert.ok(sc2.scale === 1 && sc2.look === 0, JSON.stringify(sc2));
   ok('hold C: the painter is drawn about 4x (over 40 px tall at 1440) with his head raised; release returns him to size');
   assert.deepEqual(dp.errs, []); await dc.close();
   const qc = await b.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
