@@ -279,7 +279,7 @@
     });
     // the gatekeeper dissolves in vertical slivers that slide toward the spine along the fibres
     const kx = LS.kx, N = 9, sw = 12, arm = Math.max(LS.arm, 0.8 * LS.turn), ks = keeperSprite(false, arm);
-    if (LS.scar && keeperShadow && td < 0.62) { const sh = keeperSprite(true, 0); al(g, 0.55 * (1 - span(td, 0.1, 0.5))); put(g, sh, keeperShadow.x, GY + 2, { rot: keeperShadow.dir * 0.34, sy: 0.92, cast: false }); al(g, 1); }
+    if (LS.scar && keeperShadow && td < 0.62) { const sh = keeperSprite(true, 0); al(g, 0.55 * (1 - span(td, 0.1, 0.5))); put(g, sh, keeperShadow.x, GY + 2, { rot: keeperShadow.dirK * 0.34, sy: 0.92, cast: false }); al(g, 1); }
     if (td < 0.1) {
       al(g, 1); put(g, ks, kx, GY + 2, { sx: 1 - 0.45 * LS.turn });
       if (LS.turn > 0.02) { g.save(); g.globalAlpha = A * LS.turn; g.fillStyle = COL.dark; [[-3, -93], [8, -93]].forEach(([ex, ey]) => { g.beginPath(); g.ellipse(kx + ex, GY + 2 + ey, 1.8, 2.8, 0, 0, 7); g.fill(); }); g.beginPath(); g.moveTo(kx, GY + 2 - 85); g.lineTo(kx + 5, GY + 2 - 85); g.stroke(); g.restore(); }
@@ -381,7 +381,7 @@
   function draw(g, s) {
     LP = s.light;
     LS = { lamps: s.lamps || [1, 1, 1], smoke: s.smoke || [0, 0, 0], kx: s.kx || C.KX, arm: s.arm || 0, turn: s.turn || 0, scar: !!s.scar };
-    { const cd = LP.x >= LS.kx ? 1 : -1, dir = LS.scar ? cd : -cd; keeperShadow = { dir, candleDir: cd, normalDir: -cd, x: LS.kx + dir * 34 }; } // a normal wall shadow falls away from the candle (dir = -candleDir). The scar reverses it: the shadow lies toward the candle, re-read from the light every frame
+    { const cd = LP.x >= LS.kx ? 1 : -1, dir = LS.scar ? cd : -cd; const ck = C.clamp((LP.x - LS.kx) / 90, -1, 1), dk = LS.scar ? ck : -ck; keeperShadow = { dir, dirK: dk, candleDir: cd, normalDir: -cd, x: LS.kx + dk * 34 }; } // a normal wall shadow falls away from the candle (dir = -candleDir). The scar reverses it: the shadow lies toward the candle, re-read from the light every frame. dirK eases through zero while the candle crosses the keeper (within 90 px), so the shadow glides across instead of jumping
     g.clearRect(0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     g.drawImage(book, 0, 0);
     const fl = s.reduced ? 0 : 0.04 * Math.sin(s.time * 7.3) + 0.03 * Math.sin(s.time * 3.1);

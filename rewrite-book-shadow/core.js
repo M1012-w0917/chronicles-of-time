@@ -20,23 +20,26 @@
   function createMachine(opt) {
     const m = {
       state: 'OLD', holding: false, w: 0, t: 0, c: 0, haunt: 0, dwell: 0, compare: false,
-      reduced: !!(opt && opt.reduced), oc: 0, oldFixed: -1, scar: false, inscrCount: 0, inscrT: 0, leaf: 0, bl: [0, 0, 0], face: 0, mirror: 0, drift: 0, lampAcc: 0, endA: false, endB: false, flip: 0, flipping: false, turns: 0, lit: false, anomaly: 0, anomT: 0, moveAcc: 0,
+      reduced: !!(opt && opt.reduced), oc: 0, oldFixed: -1, scar: false, inscrCount: 0, inscrT: 0, leaf: 0, bl: [0, 0, 0], face: 0, mirror: 0, drift: 0, lampAnchor: null, endA: false, endB: false, flip: 0, flipping: false, turns: 0, lit: false, anomaly: 0, anomT: 0, moveAcc: 0,
       press() { if (m.state === 'OLD' || m.state === 'WRITING') { m.state = 'WRITING'; m.holding = true; } },
       release() { m.holding = false; },
-      revert() { if (m.t > 0 && m.state !== 'REVERTING') { m.state = 'REVERTING'; m.holding = false; m.w = 0; m.flipping = false; m.flip = 0; m.anomaly = 0; m.moveAcc = 0; m.scar = true; m.oc = 0; m.oldFixed = -1; m.turns = 0; m.leaf = 0; m.bl = [0, 0, 0]; m.face = 0; m.mirror = 0; m.drift = 0; m.lampAcc = 0; m.endA = false; m.endB = false; m.inscrT = 0; } },
+      revert() { if (m.t > 0 && m.state !== 'REVERTING') { m.state = 'REVERTING'; m.holding = false; m.w = 0; m.flipping = false; m.flip = 0; m.anomaly = 0; m.moveAcc = 0; m.scar = true; m.oc = 0; m.oldFixed = -1; m.turns = 0; m.leaf = 0; m.bl = [0, 0, 0]; m.face = 0; m.mirror = 0; m.drift = 0; m.lampAnchor = null; m.endA = false; m.endB = false; m.inscrT = 0; } },
       poke() { if (m.state === 'NEW') m.dwell = 0; },
       summon() { if (m.state === 'NEW') m.state = 'HAUNT'; },
       setCompare(v) { m.compare = !!v; },
       setReduced(v) { m.reduced = !!v; },
       turnPage() { if (m.state === 'HAUNT' && m.haunt > 0.5 && !m.flipping) { m.flipping = true; m.flip = 0; return true; } return false; },
       setProgress(t) { m.oc = 1e5; m.t = clamp(t); m.w = m.t > 0 ? 1 : 0; m.state = m.t >= 1 ? 'NEW' : m.t > 0 ? 'RECON' : 'OLD'; m.dwell = 0; m.haunt = 0; m.anomaly = 0; m.moveAcc = 0; },
-      lightMoved(d) {
+      lightMoved(d, from, to, dist) { // d: path length of this move, from/to: candle positions, dist: distance of the new position to the shade
         if (m.state !== 'HAUNT' || m.haunt <= 0.5 || m.compare) return;
         if (m.anomaly === 0) { m.moveAcc += d; if (m.moveAcc >= ANOM_MOVE) { m.anomaly = 1; m.anomT = ANOM_MS; } }
-        if (!m.flipping && ((m.leaf === 1 && m.bl[0] >= 1) || (m.reduced && m.leaf === 2))) { m.lampAcc += d; if (m.lampAcc >= LAMP_MOVE) { m.lampAcc = 0; if (m.leaf === 1) m.leaf = 2; else m.arrive(); } }
+        if (m.flipping) return;
+        // lamp 2 needs the candle to end up LAMP_MOVE px from where it rested (net displacement, so jitter and wiggling do not count); in reduced motion there is no drift, so the third lamp needs the candle brought to the shade
+        if (m.leaf === 1 && m.bl[0] >= 1) { if (!m.lampAnchor) m.lampAnchor = { x: from.x, y: from.y }; if (Math.hypot(to.x - m.lampAnchor.x, to.y - m.lampAnchor.y) >= LAMP_MOVE) { m.leaf = 2; m.lampAnchor = null; } }
+        else if (m.reduced && m.leaf === 2 && dist <= DRIFT_REACH) m.arrive();
       },
       arrive() { if (m.state === 'HAUNT' && m.leaf === 2) { m.leaf = 3; m.endA = true; m.drift = 0; } },
-      forceLeaf(n) { n = clamp(Math.round(n), 0, 3); if (m.state !== 'HAUNT') m.forceHaunt(1); m.turns = n > 0 ? 1 : 0; m.leaf = n; m.bl = [0, 1, 2].map((i) => (i < n ? 1 : 0)); m.face = n >= 2 ? 1 : 0; m.mirror = n >= 3 ? 1 : 0; m.drift = 0; m.endA = n >= 3; },
+      forceLeaf(n) { n = clamp(Math.round(n), 0, 3); m.lampAnchor = null; if (m.state !== 'HAUNT') m.forceHaunt(1); m.turns = n > 0 ? 1 : 0; m.leaf = n; m.bl = [0, 1, 2].map((i) => (i < n ? 1 : 0)); m.face = n >= 2 ? 1 : 0; m.mirror = n >= 3 ? 1 : 0; m.drift = 0; m.endA = n >= 3; },
       forceEnding(e) { if (e === 'A') m.forceLeaf(3); else if (e === 'B') { m.setProgress(0); m.scar = true; m.endB = true; } },
       forceLamps(n) { m.oldFixed = clamp(Math.round(n), 0, 3); },
       endingNow() { return m.endA ? 'A' : (m.scar && m.state === 'OLD' && m.t === 0) || m.endB ? 'B' : ''; },

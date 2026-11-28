@@ -129,6 +129,7 @@ PASS inscription is not shown before the pen goes down
 PASS RECON: starts with the lamps still burning
 PASS RECON: lampsOn falls 3 to 0 and never rises again, one lamp at a time
 PASS inscription appears at pen-down (the hold completing)
+PASS inscription is announced to screen readers (zh and en) when it first shows
 PASS inscription text in both languages
 PASS second write after Z: the inscription is not shown again (once per page load)
 --- 8c candle lag (the cost of the pen) and no drift before the shade
@@ -144,6 +145,7 @@ PASS P: lamp 1 is lit on the back, lamp 2 is not
 PASS lamp 1 caption in both languages
 PASS with only lamp 1 lit: no drift even when idle
 PASS a short move (about 70 px) does not light lamp 2 yet
+PASS wiggling the candle back and forth (over 700 px of path, under 70 px of net displacement) does not light lamp 2
 PASS moving the candle lights lamp 2
 PASS lamp 2 caption
 PASS after lamp 2 and a short idle: the candle starts to drift
@@ -167,19 +169,23 @@ PASS scar: keeper shadow falls toward the candle (candle x 1150), reversed from 
 PASS scar: keeper shadow falls toward the candle (candle x 200), reversed from a real shadow
 PASS scar persists through a second rewrite
 PASS scar survives a page reload
+PASS stored scar: the roster note shows on load but "The gate is back" is not announced
 PASS scar shadow still reversed after reload
 PASS fresh=1 clears the scar
 --- 8f normal old world shadow vs scar, on two candle positions
 PASS candle x 1150: normal shadow falls away, scar shadow falls toward it
 PASS candle x 200: normal shadow falls away, scar shadow falls toward it
+PASS scar: the keeper shadow glides across when the candle crosses the keeper (largest step per 10 px of candle, one side change)
 --- 8g reduced motion version of the whole story
 PASS reduced: lamps change in steps (0, half, full), no continuous fade
 PASS reduced: three lamps are lit
 PASS reduced: no candle lag and no drift
 PASS reduced: the candle follows at the base speed (no extra smoothing)
 PASS reduced: lamp 1 on the back
-PASS reduced: lamp 2 by candle travel, still no drift
-PASS reduced: lamp 3 and the mirrored ink arrive by candle travel alone, no drift
+PASS reduced: jitter (about 700 px of path, 60 px net) does not light lamp 2
+PASS reduced: lamp 2 by carrying the candle 200 px, still no drift
+PASS reduced: wiggling far from the shade does not end the story (3000+ px of path)
+PASS reduced: lamp 3 and the mirrored ink arrive only when the candle is brought to the shade, no drift
 PASS reduced: ending A is fully static
 --- 8h 375 px, punctuation, screen reader languages
 PASS 375 wide, &ending=A: no horizontal scroll
@@ -195,4 +201,4 @@ PASS screen reader announcements are split by language (zh-CN and en, no mixing)
 PASS average render time per frame under 40 ms
 PASS no console or page errors
 
-RESULT 176 passed, 0 failed
+RESULT 182 passed, 0 failed

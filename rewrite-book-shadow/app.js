@@ -44,7 +44,7 @@
     scar: ['守门人名册 1 · 纸背的影 0', 'Gatekeepers on the roll: one. Shades on the back of the leaf: none.', '守门人名册：一。纸背的影：零。'],
   };
   const MIRROR = ['黄昏，也有守门人。', 'Dusk has its gatekeeper after all.'];
-  let lastState = m.state, lastCur = '', lastAnom = '0', lastRoster = '', lastLeaf = 0, lastEnd = '';
+  let lastState = m.state, lastCur = '', lastAnom = '0', lastRoster = '', lastLeaf = 0, lastEnd = '', inscrSaid = false;
   // screen readers get the two languages as separate children, each with its own lang, instead of one mixed string
   function announce(zh, en) { $('srZh').textContent = zh; $('srEn').textContent = en; }
   function setPair(zhId, enId, pair) { $(zhId).textContent = pair[0]; $(enId).textContent = pair[1]; }
@@ -74,8 +74,9 @@
     if (an !== lastAnom) { lastAnom = an; $('anomNote').hidden = an === '0'; if (an === '1') announce('影子答错了方向：它背向烛光倾斜。', 'The shade answers the wrong way: it leans away from the candle.'); }
     const roster = v.haunt > 0.5 ? 'shade' : (m.scar && m.t === 0 && (m.state === 'OLD' || m.state === 'WRITING') ? 'scar' : '');
     if (roster !== lastRoster) {
-      lastRoster = roster; $('note').hidden = roster === '';
-      if (roster) { const r = ROSTER[roster]; $('noteZh').textContent = r[0]; $('noteEn').textContent = r[1]; announce(roster === 'shade' ? '纸背浮出一个影子。' + r[2] : '城门回来了。' + r[2], roster === 'shade' ? 'A shade has appeared on the back of the leaf. ' + r[1] : 'The gate is back. ' + r[1]); }
+      lastRoster = roster; $('note').hidden = roster === ''; // a stored scar is shown silently on load: it is a memory, not an event
+      if (roster) { const r = ROSTER[roster]; $('noteZh').textContent = r[0]; $('noteEn').textContent = r[1]; }
+      if (roster && (roster === 'shade' || frame > 0)) { const r = ROSTER[roster]; announce(roster === 'shade' ? '纸背浮出一个影子。' + r[2] : '城门回来了。' + r[2], roster === 'shade' ? 'A shade has appeared on the back of the leaf. ' + r[1] : 'The gate is back. ' + r[1]); }
     }
     // lamp captions at the bottom of the book; the third one and the mirrored ink end the story (ending A)
     const leafShow = m.leaf > 0 && v.haunt > 0.5 && m.bl[m.leaf - 1] > 0.3 ? m.leaf : 0;
@@ -86,7 +87,9 @@
     // the one pen-down inscription, once per page load
     const ip = m.inscrT > 0 ? 1 - m.inscrT / C.INSCR_MS : 1, io = m.inscrT > 0 ? (m.reduced ? 1 : C.smooth(ip / 0.12) * (1 - C.smooth((ip - 0.8) / 0.2))) : 0;
     $('inscr').style.opacity = io.toFixed(3); $('inscr').hidden = io <= 0.001;
-    if (m.state !== lastState) { lastState = m.state; if (STATE_SR[m.state]) announce(STATE_SR[m.state][0], STATE_SR[m.state][1]); }
+    let inscZh = '', inscEn = ''; if (m.inscrT > 0 && !inscrSaid) { inscrSaid = true; inscZh = '既已写下，便将如此。'; inscEn = 'So it is written, so it shall be.'; } // read together with the state message so neither overwrites the other
+    if (m.state !== lastState && STATE_SR[m.state]) announce(STATE_SR[m.state][0] + inscZh, STATE_SR[m.state][1] + (inscEn && ' ' + inscEn)); else if (inscZh) announce(inscZh, inscEn);
+    lastState = m.state;
     const cur = n > 0.5 ? 'factNew' : 'factOld';
     if (cur !== lastCur) { lastCur = cur; $('fact').setAttribute('aria-labelledby', cur); }
     frame++;
@@ -116,7 +119,7 @@
 
   // ---- input ----
   // key auto-repeat moves the candle but never arms the anomaly
-  const setLight = (x, y, auto) => { m.poke(); lastInput = performance.now(); const nx = C.clamp(x, 150, 1130), ny = C.clamp(y, 100, 600); if (!auto) m.lightMoved(Math.hypot(nx - light.tx, ny - light.ty)); light.tx = nx; light.ty = ny; };
+  const setLight = (x, y, auto) => { m.poke(); lastInput = performance.now(); const nx = C.clamp(x, 150, 1130), ny = C.clamp(y, 100, 600); if (!auto) m.lightMoved(Math.hypot(nx - light.tx, ny - light.ty), { x: light.tx, y: light.ty }, { x: nx, y: ny }, Math.hypot(nx - P.SHADE.x, ny - (P.SHADE.y - 70))); light.tx = nx; light.ty = ny; };
   window.addEventListener('keydown', (e) => {
     const onBtn = e.target && e.target.closest && e.target.closest('button');
     if (onBtn && (e.code === 'Space' || e.key === 'Enter')) return;
