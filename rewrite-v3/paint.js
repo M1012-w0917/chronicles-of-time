@@ -175,6 +175,7 @@
     [[548, 64, 0.55], [542, 76, 0.42], [536, 88, 0.3]].forEach(([x, w, a], i) => { F.fillStyle = ink(a); F.fillRect(x, G.base + i * 4, w, 4); }); // threshold steps
     // a few trees by the gate only
     for (let i = 0; i < 3; i++) { const x = G.x + (i - 1) * 190 + (r() - 0.5) * 30; for (let k = 0; k < 7; k++) drawStamps(F, [{ x: x + (r() - 0.5) * 30, y: 592 - r() * 24, r: 5 + r() * 8, a: 0.22 + r() * 0.15, k: 1 }]); }
+    paintTinyPine(F, L, r, C.SCRIBE.pine); // last, so the older shapes keep their random sequence
   }
   // The epilogue: the gate's own shapes cut back to paper along its old road. p 0..1 is hauntState.path, in step with the figure's walk.
   // Roofs use roofPath, the doorway uses archPath, the street run uses the wall's crenellation grid. Drawn in plane 3 space, like the figure.
@@ -228,24 +229,36 @@
     ctx.globalAlpha = 1;
   }
 
-  // ---- vermilion seal, cut like a carved stone: abstract strokes, not font glyphs ----
+  // ---- vermilion seal, cut like a carved stone: a chipped red block with an inner rule. Its characters (苇渡) are DOM text laid over it by app.js. ----
   function paintSeal(size) {
     const c = mk(size, size), ctx = c.getContext('2d'), r = C.rng(66);
     ctx.fillStyle = '#b3271d'; ctx.fillRect(2, 2, size - 4, size - 4);
     ctx.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < 40; i++) { ctx.fillStyle = 'rgba(0,0,0,' + (0.2 + r() * 0.6) + ')'; ctx.fillRect(r() * size, r() * size, 1 + r() * 3, 1 + r() * 3); } // chipped
-    ctx.strokeStyle = '#000'; ctx.lineWidth = size * 0.07; ctx.lineCap = 'square';
-    const cell = size / 2;
-    for (let i = 0; i < 4; i++) { // four carved characters in a 2x2 grid
-      const x0 = (i % 2) * cell + cell * 0.2, y0 = Math.floor(i / 2) * cell + cell * 0.2, s = cell * 0.6;
-      ctx.beginPath();
-      if (i === 0) { ctx.moveTo(x0, y0 + s * 0.2); ctx.lineTo(x0 + s, y0 + s * 0.2); ctx.moveTo(x0 + s / 2, y0); ctx.lineTo(x0 + s / 2, y0 + s); ctx.moveTo(x0, y0 + s); ctx.lineTo(x0 + s, y0 + s); }
-      if (i === 1) { ctx.rect(x0, y0 + s * 0.1, s, s * 0.8); ctx.moveTo(x0, y0 + s / 2); ctx.lineTo(x0 + s, y0 + s / 2); }
-      if (i === 2) { ctx.moveTo(x0, y0); ctx.lineTo(x0 + s, y0 + s); ctx.moveTo(x0 + s, y0); ctx.lineTo(x0, y0 + s); ctx.moveTo(x0 + s / 2, y0); ctx.lineTo(x0 + s / 2, y0 + s); }
-      if (i === 3) { ctx.moveTo(x0, y0 + s * 0.3); ctx.lineTo(x0 + s, y0 + s * 0.3); ctx.moveTo(x0, y0 + s * 0.7); ctx.lineTo(x0 + s, y0 + s * 0.7); ctx.moveTo(x0 + s * 0.3, y0); ctx.lineTo(x0 + s * 0.3, y0 + s); }
-      ctx.stroke();
-    }
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = size * 0.035; ctx.strokeRect(size * 0.12, size * 0.12, size * 0.76, size * 0.76); // inner rule
     return c;
+  }
+
+  // ---- the tiny painter outside the gate (old world, plane 2). pose: look 0 = head bowed, brush up at the slip; look 1 = head raised, face toward the viewer. ----
+  function paintScribe(ctx, S, look, alpha) {
+    if (alpha <= 0.01) return;
+    const k = S.h / 16, x = S.x, y = S.y, l = C.smooth(look);
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(k, k);
+    ctx.fillStyle = ink(0.82); ctx.beginPath(); ctx.moveTo(-4.5, 0); ctx.lineTo(-2.2, -9); ctx.lineTo(2.2, -9); ctx.lineTo(4.5, 0); ctx.closePath(); ctx.fill(); // robe
+    ctx.strokeStyle = ink(0.85); ctx.lineWidth = 1.1; ctx.lineCap = 'round'; // arm and brush
+    const hx = 5 - 1.5 * l, hy = -14 + 8 * l;
+    ctx.beginPath(); ctx.moveTo(1.5, -8); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 3.2 * (1 - l), hy - 5.5 * (1 - l) - 1.5 * l); ctx.stroke();
+    ctx.save(); ctx.translate(0, -11); ctx.rotate(-0.55 * (1 - l) * 0.5 + 0.18 * l);
+    ctx.fillStyle = ink(0.9); ctx.beginPath(); ctx.moveTo(-5.4, 1.2); ctx.lineTo(0, -3.8); ctx.lineTo(5.4, 1.2); ctx.closePath(); ctx.fill(); // hat
+    if (l > 0.02) { ctx.globalAlpha = alpha * l; ctx.fillStyle = 'rgb(' + PAPER + ')'; ctx.beginPath(); ctx.ellipse(0, 3.2, 2.5, 2.9, 0, 0, 6.283); ctx.fill(); ctx.fillStyle = ink(0.9); ctx.fillRect(-1.5, 2.6, 0.8, 0.8); ctx.fillRect(0.8, 2.6, 0.8, 0.8); }
+    else { ctx.fillStyle = ink(0.55); ctx.fillRect(-1.6, 1.8, 3.2, 2.4); }
+    ctx.restore(); ctx.restore();
+  }
+  // a small pine for the painter to sit under: bowed trunk and three needle tufts
+  function paintTinyPine(F, L, r, P) {
+    line(L, [[P.x, P.base], [P.x - 3, P.base - P.h * 0.4], [P.x + 2, P.base - P.h]], { w: 4, a: 0.8, dry: 0.15, ta: 0.05, tb: 0.5 }, r);
+    [[0.55, -1], [0.75, 1], [1, 0]].forEach(([u, d]) => { const cx = P.x + d * 13, cy = P.base - P.h * u; for (let i = 0; i < 9; i++) { const a = -2.9 + r() * 2.7, l2 = 6 + r() * 9; line(L, [[cx, cy], [cx + Math.cos(a) * l2, cy + Math.sin(a) * l2 + 3]], { w: 1.6, a: 0.7, ta: 0.05, tb: 0.5, jit: 0.05 }, r); } drawStamps(F, [{ x: cx, y: cy, r: 12, a: 0.18, k: 0 }]); });
   }
 
   // ---- the lone figure: not painted at all, but left blank. Drawn by cutting the painting back to paper. ----
@@ -277,5 +290,5 @@
     ctx.restore();
   }
 
-  root.V3Paint = { cutLog, roofPath, archPath, cutPath, fillPoly, mk, makeSprites, drawStamps, line, paintPaper, paintSky, paintForeground, paintCity, paintRiver, paintMist, paintSeal, cutFigure, INK, PAPER };
+  root.V3Paint = { cutLog, roofPath, archPath, cutPath, fillPoly, mk, makeSprites, drawStamps, line, paintPaper, paintSky, paintForeground, paintCity, paintRiver, paintMist, paintSeal, paintScribe, cutFigure, INK, PAPER };
 })(typeof self !== 'undefined' ? self : this);

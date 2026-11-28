@@ -45,12 +45,30 @@ canvas#ghost.on { opacity: var(--ga, 1); }
   background: linear-gradient(#e8dcbc, #d9cba6); border: 1px solid rgba(34,31,28,.55); box-shadow: 1px 2px 4px rgba(20,12,6,.45), inset 0 0 6px rgba(120,90,50,.25); }
 #bookLabel span { writing-mode: vertical-rl; display: block; margin: 0 auto; font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-size: 16px; letter-spacing: .18em; color: var(--ink); }
 
+/* the title plate (题签) under the volume label: the city's name washes off it as the rewrite proceeds */
+#plate { position: fixed; left: 5px; top: 190px; z-index: 3; width: 38px; padding: 10px 0; pointer-events: none; display: flex; justify-content: center; gap: 4px;
+  background: linear-gradient(#efe3c2, #e0d2ac); border: 1px solid rgba(34,31,28,.55); box-shadow: 1px 2px 4px rgba(20,12,6,.45), inset 0 0 6px rgba(120,90,50,.25); }
+#plate .zh { writing-mode: vertical-rl; font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-size: 15px; letter-spacing: .12em; color: var(--ink); }
+#plate .en { writing-mode: vertical-rl; font: italic 10px/1.2 Georgia, serif; color: rgba(34,31,28,.85); white-space: nowrap; }
+#plateName, #plateNameEn { opacity: var(--pn, 1); }
+
+/* the seal's characters sit over the canvas seal; the sandbox has no CJK font, so the carved block alone shows there */
+#sealText { position: fixed; left: 0; top: 0; z-index: 2; pointer-events: none; opacity: 0; transform-origin: 50% 50%; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
+#sealText .zh { writing-mode: vertical-rl; font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-weight: 700; font-size: 26px; line-height: 1; letter-spacing: .08em; color: rgba(236,226,200,.96); }
+#sealText .en { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 3px; font: italic 11px/1 Georgia, serif; color: rgba(122,29,20,.9); white-space: nowrap; }
+
+/* the one line written the moment the pen goes down; shown once */
+#inscription { position: fixed; left: 50%; top: 42%; z-index: 6; transform: translate(-50%, -50%); pointer-events: none; text-align: center; opacity: 0; transition: opacity 1.2s; padding: 0 12px; width: max-content; max-width: 92vw; }
+#inscription[data-shown="1"] { opacity: 1; }
+#inscription .zh { display: block; font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-size: 28px; letter-spacing: .2em; color: var(--ink); text-shadow: 0 0 10px rgba(236,228,204,.95), 0 0 3px rgba(236,228,204,.95); }
+#inscription .en { display: block; margin-top: 6px; font: italic 15px/1.3 Georgia, serif; color: var(--ink); text-shadow: 0 0 10px rgba(236,228,204,.95), 0 0 3px rgba(236,228,204,.95); }
+
 /* the written fact */
 #slip { position: fixed; z-index: 2; width: 220px; transform: translate(-50%, 0); pointer-events: auto; --w: 0; --r: 0; --c: 0; --old: 1; }
 #slip .cord { position: absolute; left: 50%; top: -80px; width: 1px; height: 80px; background: rgba(34,31,28,.5); }
-#slip .card { position: relative; width: 130px; height: 346px; margin: 0 auto; padding: 14px 12px;
+#slip .card { position: relative; width: 130px; height: 360px; margin: 0 auto; padding: 14px 12px;
   background: linear-gradient(rgba(240,232,208,.9), rgba(232,222,196,.9)); border: 1px solid rgba(34,31,28,.4); box-shadow: 0 6px 18px rgba(30,20,10,.32), inset 0 0 14px rgba(120,90,50,.18); cursor: pointer; }
-#slip .zh { margin: 0; height: 100%; writing-mode: vertical-rl; font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-size: 25px; line-height: 1.32; letter-spacing: .06em; color: var(--ink); }
+#slip .zh { margin: 0; height: 100%; writing-mode: vertical-rl; font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-size: 17px; line-height: 1.5; letter-spacing: .04em; color: var(--ink); }
 #slip .zh span { display: block; }
 #zhOld { opacity: var(--old); filter: blur(calc(var(--w) * .6px)); }
 #zhNew { opacity: var(--r); clip-path: inset(0 0 calc((1 - var(--r)) * 100%) 0); }
@@ -82,5 +100,5 @@ canvas#ghost.on { opacity: var(--ga, 1); }
 #status { min-width: 240px; max-width: 330px; font-style: italic; opacity: .85; }
 #dock[data-echo="true"] #status { opacity: 1; font-weight: 600; color: #7a1d14; }
 
-@media (max-width: 900px) { :root { --fl: 50px; --fr: 52px; --fb: 70px; } #status { display: none; } #dock { flex-wrap: wrap; justify-content: center; width: 92vw; } #slip .en { font-size: 11px; } }
-@media (prefers-reduced-motion: reduce) { #zhNote, #enNote { transition: none; } }
+@media (max-width: 900px) { :root { --fl: 50px; --fr: 52px; --fb: 70px; } #status { display: none; } #dock { flex-wrap: wrap; justify-content: center; width: 92vw; } #slip .en { font-size: 11px; } #inscription .zh { font-size: 21px; letter-spacing: .12em; } #inscription .en { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { #zhNote, #enNote, #inscription { transition: none; } }

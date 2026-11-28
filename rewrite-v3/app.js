@@ -13,7 +13,7 @@
   const m = C.createMachine({ reduced: reducedParam != null ? reducedParam === '1' : !!(mq && mq.matches) });
   const frozen = ['t', 'w', 'state', 'haunt'].some((k) => q.has(k)); // debug params make a deterministic still
   const NEW = C.newStamps(1);
-  let HAUNT_FIG = { h: 178 }, SEAL_AT = { x: 560, y: 612, s: 76 };
+  let HAUNT_FIG = { h: 178 }, SEAL_AT = { x: 498, y: 640, s: 64 }; // the seal lands at the old gate's threshold, beside the figure's feet
 
   let saved = store.get('v3ink.settled');
   // initial state
@@ -132,9 +132,9 @@
     const w = card.offsetWidth || 130, h = card.offsetHeight || 346;
     strike.width = w; strike.height = h; strikeDrawn = 0;
     const r = C.rng(8), k = w / 130, pts = [];
-    const x0 = w - 14 - 17 * k, ys = [h * 0.07, h * 0.5, h * 0.93, h * 0.45, h * 0.12];
+    const x0 = w - 12 - 12.5 * k, ys = [h * 0.07, h * 0.5, h * 0.93, h * 0.45, h * 0.12];
     ys.forEach((y, i) => pts.push([x0 + (i % 2 ? 11 : -11) * k + (r() - 0.5) * 5, y]));
-    strikeStamps = C.stroke(pts, { w: 17 * k, a: 0.9, dry: 0.2, ta: 0.04, tb: 0.1, bleed: 0.25 }, r);
+    strikeStamps = C.stroke(pts, { w: 14 * k, a: 0.9, dry: 0.2, ta: 0.04, tb: 0.1, bleed: 0.25 }, r);
   }
   function drawStrike(wv) {
     const n = Math.floor(strikeStamps.length * C.clamp(wv)), x = strike.getContext('2d');
@@ -172,17 +172,33 @@
   $('scrub').addEventListener('input', (e) => { m.scrub(parseFloat(e.target.value)); dirty = true; setStatus(); });
   let rto = 0; addEventListener('resize', () => { clearTimeout(rto); rto = setTimeout(build, 200); });
 
+  const STATUS = {
+    OLD: { zh: '城在。按住空格，落笔改写。', en: 'The city stands. Hold Space to strike the line.' },
+    WRITING: { zh: '继续按住。笔已落在纸上。', en: 'Keep holding. The brush is on the page.' },
+    REWRITING: { zh: '墨正从那一行向外洇开。', en: 'The ink is spreading outward from the line.' },
+    UNDOING: { zh: '撤回中：旧城正在回来。', en: 'Undoing: the old city comes back.' },
+    NEW: { zh: '苇渡无城。河水照旧流。', en: 'There is no city at Reedford. The river runs where it ran.' },
+    HAUNT: { zh: '这里的城门已从史书中划去。有人仍走在那条路上。', en: 'The gate that stood here was struck from the record. Someone still walks its road.' },
+    SCRUB: { zh: '介于两幅画之间。', en: 'Between the two paintings.' },
+    COMPARE: { zh: '对照中：这是改写之前的城。', en: 'Comparing: this is the city before the rewrite.' },
+  };
   function setStatus() {
-    const s = { OLD: 'The city stands. Hold Space to strike the line.', WRITING: 'Keep holding. The brush is on the page.', REWRITING: 'The ink is spreading outward from the line.', UNDOING: 'Undoing: the old city comes back.', NEW: m.haunt > 0.95 && C.hauntState(m.haunt).margin ? 'The gate that stood here was struck from the record. Someone still walks its road.' : 'The city was never founded. The river runs where it ran.', SCRUB: 'Between the two paintings.' }[m.state];
-    $('status').textContent = m.compare ? 'Comparing: this is the city before the rewrite.' : s;
+    const s = m.compare ? STATUS.COMPARE : m.state === 'NEW' && m.haunt > 0.95 && C.hauntState(m.haunt).margin ? STATUS.HAUNT : STATUS[m.state];
+    $('statusZh').textContent = s.zh; $('statusEn').textContent = s.en;
     $('compareBtn').setAttribute('aria-pressed', String(m.compare));
     $('reduceBtn').setAttribute('aria-pressed', String(m.reduced));
     $('reduceBtn').textContent = 'Reduced motion: ' + (m.reduced ? 'on' : 'off');
     $('holdBtn').setAttribute('aria-pressed', String(m.state === 'WRITING'));
   }
+  // the one line written when the pen goes down: shown the first time only, then never again
+  let inscribed = 0, inscrTimer = 0;
+  function inscribe() {
+    const el = $('inscription'); inscribed++; el.dataset.count = String(inscribed); el.dataset.shown = '1';
+    clearTimeout(inscrTimer); inscrTimer = setTimeout(() => { el.dataset.shown = '0'; }, 4200);
+  }
 
   // ---- frame ----
-  let last = performance.now(), clock = 0, dirty = true, lastSig = '', ghostA = 0, bx = 0, by = 0, bang = 40, bz = 0, lastTd = -1, lastHaunt = -1, offs = [0, 0, 0, 0, 0], mistA = [0, 0, 0, 0], hv = C.hauntState(0), hvis = 0;
+  let lookT = 0, last = performance.now(), clock = 0, dirty = true, lastSig = '', ghostA = 0, bx = 0, by = 0, bang = 40, bz = 0, lastTd = -1, lastHaunt = -1, offs = [0, 0, 0, 0, 0], mistA = [0, 0, 0, 0], hv = C.hauntState(0), hvis = 0;
   const FX = { x: 0, y: 0 };
   let lastEcho = false;
   let mistHeld = false; // test hook: pin the mist drift so fingerprints taken at different times compare the paintings, not the mist phase
@@ -191,6 +207,8 @@
     const dt = Math.min(100, now - last); last = now;
     if (!frozen) { m.step(dt); clock += dt; }
     const v = m.view(), td = v.td;
+    lookT = m.compare && m.c >= 0.99 ? lookT + dt : 0;
+    if (!inscribed && m.state === 'REWRITING') inscribe();
     if (td > tmax) paintTo(td);
     if (m.state === 'OLD' && td === 0 && m.c === 0 && tmax > 0 && m.w === 0) resetNew();
     if (m.settled !== saved && (m.state === 'OLD' || m.state === 'NEW')) { saved = m.settled; store.set('v3ink.settled', saved); }
@@ -219,6 +237,12 @@
   }
 
   const FIGURE_PLANE = 3;
+  // the tiny painter belongs to the old city: washed away by the same front, and seen again (head bowed, then raised) while C is held
+  function scribeState(td) {
+    const alpha = 1 - C.reveal(td, C.arrival(2, C.SCRIBE.x, C.SCRIBE.y), 0.1);
+    const look = m.reduced ? (m.c >= 1 ? 1 : 0) : C.smooth((lookT - 500) / 700);
+    return { alpha, look };
+  }
   function drawPlane(img, dx) {
     sctx.setTransform(cover, 0, 0, cover, offX + dx * cover, offY + dx * 0.4 * cover);
     sctx.drawImage(img, SH.x, SH.y, SH.w, SH.h);
@@ -229,6 +253,7 @@
     for (let p = 0; p < C.PLANES; p++) {
       if (planes[p].base) drawPlane(planes[p].base, offs[p]);
       drawPlane(planeImage(p, td), offs[p]);
+      if (p === 2) { const sb = scribeState(td); if (sb.alpha > 0.01) { sctx.setTransform(cover, 0, 0, cover, offX + offs[2] * cover, offY + offs[2] * 0.4 * cover); P.paintScribe(sctx, C.SCRIBE, sb.look, sb.alpha); } }
       if (p < 4) { // drifting mist between planes, thickest while the old city dissolves
         const sp = [14, 22, 34, 50][p], mx = reduced || mistHeld ? 0 : (clock / 1000 * sp * (0.4 + 0.6 * C.smooth(td * 3))) % W.w, cy = [430, 560, 690, 800][p];
         sctx.globalAlpha = mistA[p];
@@ -275,6 +300,13 @@
     const echo = hv.margin * hvis > 0.5;
     if (echo !== lastEcho) { lastEcho = echo; setStatus(); }
     slip.dataset.echo = dock.dataset.echo = String(echo);
+    const sa = hv.seal * hvis, sEl = $('sealText'), sPx = SEAL_AT.s * (1 + 0.45 * (1 - hv.seal)) * cover / sc;
+    sEl.style.opacity = (0.93 * sa).toFixed(3);
+    sEl.style.transform = 'translate(' + ((offX + (SEAL_AT.x + offs[2]) * cover) / sc).toFixed(1) + 'px,' + ((offY + (SEAL_AT.y + offs[2] * 0.4) * cover) / sc).toFixed(1) + 'px) translate(-50%,-50%) rotate(-0.15rad) scale(' + (sPx / 64).toFixed(3) + ')';
+    const pn = 1 - C.smooth((v.td - C.PLATE_WASH.from) / (C.PLATE_WASH.to - C.PLATE_WASH.from)), gone = pn <= 0.001;
+    $('plate').style.setProperty('--pn', pn.toFixed(3));
+    $('plateName').textContent = gone ? C.FACT.plate.neu.zh.slice(0, 2) : C.FACT.plate.old.zh.slice(0, 2);
+    $('plateNameEn').textContent = gone ? '\u25AF' : 'Reedford';
     drawStrike(m.state === 'WRITING' || m.state === 'OLD' ? v.w : (v.w > 0 ? 1 : 0));
     if (ghostA > 0) { ghostA = Math.max(0, ghostA - dt / 650); ghost.style.setProperty('--ga', ghostA.toFixed(3)); if (ghostA === 0) ghost.classList.remove('on'); }
     // brush: strikes the slip, then follows the newest stroke across the painting, otherwise rests
@@ -313,6 +345,7 @@
         state: m.state, settled: m.settled, t: m.t, td: v.td, w: m.w, c: m.c, haunt: m.haunt, reduced: m.reduced,
         figurePlane: FIGURE_PLANE, heroHeading: hv.heading, figurePos: C.figureAt(m.haunt), vanished: { x: C.VANISHED.x, y: C.VANISHED.y }, seal: hv.seal * hvis, figure: hv.figure * hvis, margin: hv.margin,
         painted: cursor, totalStamps: NEW.length, tmax, planes: planes.map((_, p) => planeMode(p, v.td)), offsets: offs.slice(), mist: mistA.slice(),
+        scribe: Object.assign({ x: C.SCRIBE.x, y: C.SCRIBE.y }, scribeState(v.td)), inscribed, plateWash: 1 - parseFloat($('plate').style.getPropertyValue('--pn') || '1'),
         pathCut: hv.path * hvis, cutShapes: Object.assign({}, P.cutLog), fibre: { seed: 91, dirAt: C.fibreDir(800, 450) },
         foldVisible: foldFlags(),
         brush: { x: bx, y: by }, strikeDrawn, strikeTotal: strikeStamps.length,

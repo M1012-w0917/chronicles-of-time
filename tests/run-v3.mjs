@@ -96,5 +96,15 @@ t('reduced motion holds keyframes only', () => {
   while (m.state !== 'NEW' && g++ < 1000) { m.step(50); seen.add(m.t); }
   assert.deepEqual([...seen].sort(), [0.5, 1]); run(m, 6000); assert.equal(m.haunt, 1);
 });
-t('text copy is complete', () => { assert.equal(C.FACT.old.zh, '灰堡市建于永昌四十二年。'); assert.equal(C.FACT.neu.zh, '灰堡市从未建立。'); assert.match(C.FACT.neu.en, /never founded/); });
+t('text copy is complete, exactly as scripted', () => {
+  assert.equal(C.FACT.old.zh, '永昌四十二年，苇渡筑城，画师绘图以记。'); assert.equal(C.FACT.neu.zh, '永昌四十二年，苇渡无城，亦无画师。');
+  assert.equal(C.FACT.old.en, 'In Yongchang 42 the city of Reedford was raised, and a painter set it down in ink.'); assert.equal(C.FACT.neu.en, 'In Yongchang 42 there was no city at Reedford, and no painter.');
+  assert.deepEqual(C.FACT.note, { zh: '画师记得。', en: 'The painter remembers.' }); assert.deepEqual(C.FACT.seal, { zh: '苇渡', en: 'Reedford' });
+  assert.equal(C.FACT.plate.old.zh, '苇渡图'); assert.equal(C.FACT.plate.neu.zh, '\u3000\u3000图'); assert.equal(C.FACT.plate.old.en, 'Reedford Scroll'); assert.equal(C.FACT.plate.neu.en, '\u25AF Scroll');
+  assert.deepEqual(C.FACT.inscription, { zh: '既已写下，便将如此。', en: 'So it is written, so it shall be.' });
+  for (const k of ['old', 'neu', 'note', 'seal', 'inscription']) assert.ok(!/[,.;:!?()]/.test(C.FACT[k].zh), 'fullwidth punctuation only in ' + k);
+});
+t('the tiny painter stands outside the gate, left of it and below the wall', () => {
+  assert.ok(C.SCRIBE.x < C.CITY.gate.x - C.CITY.gate.rad && C.SCRIBE.y > C.CITY.gate.base && C.SCRIBE.h <= 20);
+});
 console.log(n + ' passed');

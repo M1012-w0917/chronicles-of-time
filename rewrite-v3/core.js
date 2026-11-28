@@ -8,10 +8,14 @@
   'use strict';
 
   const FACT = {
-    old: { zh: '灰堡市建于永昌四十二年。', en: 'City of Ashmere founded in year 42.' },
-    neu: { zh: '灰堡市从未建立。', en: 'City of Ashmere was never founded.' },
-    note: { zh: '他记得永昌四十二年。', en: 'He remembers year 42.' },
+    old: { zh: '永昌四十二年，苇渡筑城，画师绘图以记。', en: 'In Yongchang 42 the city of Reedford was raised, and a painter set it down in ink.' },
+    neu: { zh: '永昌四十二年，苇渡无城，亦无画师。', en: 'In Yongchang 42 there was no city at Reedford, and no painter.' },
+    note: { zh: '画师记得。', en: 'The painter remembers.' },
+    plate: { old: { zh: '苇渡图', en: 'Reedford Scroll' }, neu: { zh: '\u3000\u3000图', en: '\u25AF Scroll' } }, // the name is washed off the title plate; blanks stay
+    seal: { zh: '苇渡', en: 'Reedford' },
+    inscription: { zh: '既已写下，便将如此。', en: 'So it is written, so it shall be.' }, // shown once, the moment the pen goes down
   };
+  const PLATE_WASH = { from: 0.55, to: 0.95 }; // progress range over which the city's name fades off the plate
   const TIMING = { holdMs: 1500, cancelMs: 450, rewriteMs: 9500, undoMs: 4200, compareMs: 450, hauntDelayMs: 1800, hauntMs: 7500, reducedStageMs: 1500 };
   // The painting lives in a 1600x900 world. Planes are drawn on a slightly larger sheet so parallax never shows an edge.
   const WORLD = { w: 1600, h: 900, pen: { x: 1330, y: 215 }, sheet: { x: -80, y: -50, w: 1760, h: 1000 } };
@@ -292,6 +296,8 @@
     wall: { x0: 200, x1: 1190, top: 591, step: 15, w: 9, h: 9 },
     pagoda: { x: 930, base: 585, tiers: 5 },
   };
+  // The tiny painter outside the gate, under a small pine. He belongs to the old city (plane 2) and is washed away with it.
+  const SCRIBE = { x: 478, y: 686, h: 16, pine: { x: 452, base: 690, h: 52 } };
   function figureAt(h) { return { x: VANISHED.x + VANISHED.reach * smooth(clamp(h)), y: VANISHED.y }; }
   function hauntState(h) {
     h = clamp(h);
@@ -304,5 +310,5 @@
     };
   }
 
-  return { FACT, TIMING, WORLD, PLANES, PLANE_DELAY, PARALLAX, NEW_LAG, clamp, smooth, lerp, rng, noise2, fbm, arrival, reveal, smoothPath, stroke, ridge, ridgeY, washBody, mountainStamps, newStamps, createMachine, hauntState, VANISHED, CITY, figureAt, fibreDir, fibrePath, seep, SEEP_AMP };
+  return { FACT, TIMING, WORLD, PLANES, PLANE_DELAY, PARALLAX, NEW_LAG, clamp, smooth, lerp, rng, noise2, fbm, arrival, reveal, smoothPath, stroke, ridge, ridgeY, washBody, mountainStamps, newStamps, createMachine, hauntState, VANISHED, CITY, PLATE_WASH, SCRIBE, figureAt, fibreDir, fibrePath, seep, SEEP_AMP };
 });

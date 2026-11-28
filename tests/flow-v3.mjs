@@ -23,7 +23,7 @@ const holdMist = (p) => p.evaluate(() => window.__slice.holdMist(true)); // mist
 await holdMist(pg); await pg.waitForTimeout(100);
 
 const text = await pg.evaluate(() => document.body.textContent);
-for (const s of ['灰堡市建于永昌四十二年。', '灰堡市从未建立。', '他记得永昌四十二年。', 'City of Ashmere founded in year 42.', 'City of Ashmere was never founded.']) assert.ok(text.includes(s), 'missing ' + s);
+for (const s of ['永昌四十二年，苇渡筑城，画师绘图以记。', '永昌四十二年，苇渡无城，亦无画师。', '画师记得。', 'In Yongchang 42 the city of Reedford was raised, and a painter set it down in ink.', 'In Yongchang 42 there was no city at Reedford, and no painter.', 'The painter remembers.']) assert.ok(text.includes(s), 'missing ' + s);
 ok('Chinese copy and English captions present');
 assert.equal(await pg.evaluate(() => document.querySelectorAll('canvas#scene').length), 1);
 const old0 = await S(pg); assert.equal(old0.state, 'OLD'); assert.deepEqual(old0.planes, ['old', 'old', 'old', 'old', 'old']); assert.equal(old0.painted, 0);
@@ -75,7 +75,7 @@ assert.ok(h.pathCut > 0.9 && h.cutShapes.roofs === 2 && h.cutShapes.arch === 1 &
 await pg.evaluate(() => window.__slice.holdMist(true)); await pg.waitForTimeout(400); const after = await lum(); await pg.evaluate(() => window.__slice.holdMist(false));
 const dR = dist(after.roofs, before.roofs), dC = dist(after.crenels, before.crenels), dK = dist(after.control, before.control);
 assert.ok(dR > 3 && dC > 3 && dR > dK * 3 && dC > dK * 3, JSON.stringify({ dR, dC, dK })); ok('pixel check: the cut roofs and crenel run at the wall top change the screen, the control patch does not');
-assert.match(await pg.textContent('#status'), /gate that stood here was struck from the record/); ok('status line ties the figure to the rewritten gate');
+assert.match(await pg.textContent('#status'), /有人仍走在那条路上。/); assert.match(await pg.textContent('#status'), /Someone still walks its road\./); assert.match(await pg.textContent('#status'), /gate that stood here was struck from the record/); ok('status line ties the figure to the rewritten gate');
 assert.equal(await pg.evaluate(() => document.getElementById('dock').dataset.echo), 'true'); ok('figure turns to face you, seal lands, margin note appears only after the rewrite');
 
 await pg.keyboard.down('c'); await until(pg, () => window.__slice.getState().c === 1);
@@ -90,6 +90,44 @@ for (const [w, hh] of [[1600, 900], [1920, 1080], [1280, 720]]) { await pg.setVi
   assert.ok(r.dock[0] >= 0 && r.dock[2] <= r.vw && r.dock[3] <= r.vh && r.slip[1] >= 0 && r.slip[3] < r.dock[1] + 1 && r.label[0] >= 0, w + 'x' + hh + ' ' + JSON.stringify(r)); }
 ok('title label, slip and dock stay on screen at 1600x900, 1920x1080, 1280x720');
 await pg.setViewportSize({ width: 1600, height: 900 }); await pg.waitForTimeout(600);
+
+
+// Reedford Scroll: observable text and state of the new script (fresh page, old city)
+{
+  const bc = await b.newContext({ viewport: { width: 1600, height: 900 } });
+  const bp = await open(BASE + '?fresh=2', bc); await bp.evaluate(() => localStorage.clear()); await bp.reload(); await bp.waitForFunction(() => window.__slice && window.__slice.getState().totalStamps > 0); await bp.waitForTimeout(300);
+  const T = (sel) => bp.evaluate((s) => document.querySelector(s).textContent, sel);
+  assert.equal(await T('#plate .zh'), '苇渡图'); assert.equal(await T('#plate .en'), 'Reedford Scroll'); assert.equal(await T('#bookLabel'), '史书 卷一');
+  assert.equal(await T('#zhOld'), '永昌四十二年，苇渡筑城，画师绘图以记。'); assert.equal(await T('#status'), '城在。按住空格，落笔改写。 The city stands. Hold Space to strike the line.');
+  assert.equal(await T('#sealText .zh'), '苇渡'); assert.equal(await T('#sealText .en'), 'Reedford');
+  ok('old scroll: plate reads 苇渡图 / Reedford Scroll, slip, status and seal label match the script');
+  let sb = (await S(bp)).scribe; assert.ok(sb.alpha > 0.99 && sb.look === 0, JSON.stringify(sb)); assert.equal((await S(bp)).inscribed, 0); assert.equal(await bp.getAttribute('#inscription', 'data-shown'), '0');
+  ok('a tiny painter stands outside the gate, head bowed, and nothing has been inscribed yet');
+  await bp.keyboard.down('Space'); await until(bp, () => window.__slice.getState().state === 'REWRITING'); await bp.keyboard.up('Space');
+  assert.equal(await bp.getAttribute('#inscription', 'data-shown'), '1'); assert.equal(await T('#inscription .zh'), '既已写下，便将如此。'); assert.equal(await T('#inscription .en'), 'So it is written, so it shall be.'); assert.equal((await S(bp)).inscribed, 1);
+  ok('pen down: the inscription 既已写下，便将如此。 appears');
+  await until(bp, () => window.__slice.getState().state === 'NEW', 90000); await bp.waitForTimeout(300);
+  const nw2 = await S(bp);
+  assert.equal(await T('#plate .zh'), '\u3000\u3000图'); assert.equal(await T('#plate .en'), '\u25AF Scroll'); assert.equal(nw2.plateWash, 1); assert.equal(await T('#zhNew'), '永昌四十二年，苇渡无城，亦无画师。');
+  assert.ok(nw2.scribe.alpha < 0.01, 'the painter is washed off with the city'); ok('new scroll: plate reads 　　图 / ▯ Scroll and the painter is gone');
+  await until(bp, () => window.__slice.getState().haunt > 0.97, 30000); await bp.waitForTimeout(800);
+  const hh = await S(bp); assert.ok(hh.seal > 0.9); assert.ok(Math.abs(hh.vanished.x - 498) < 120, 'the gate the seal lies beside');
+  assert.ok(Number(await bp.evaluate(() => getComputedStyle(document.getElementById('sealText')).opacity)) > 0.8); assert.equal(await T('#sealText .zh'), '苇渡');
+  await bp.waitForTimeout(2200); assert.equal(await bp.evaluate(() => getComputedStyle(document.getElementById('zhNote')).opacity), '1'); assert.equal(await T('#zhNote'), '画师记得。'); assert.equal(await T('#enNote'), 'The painter remembers.');
+  ok('act 4: the seal 苇渡 lands at the gate and the margin note 画师记得。 shows');
+  await bp.keyboard.down('c'); await until(bp, () => window.__slice.getState().c === 1); await bp.waitForTimeout(1500);
+  sb = (await S(bp)).scribe; assert.ok(sb.alpha > 0.99 && sb.look > 0.99, JSON.stringify(sb)); assert.equal(await T('#plate .zh'), '苇渡图', 'compare shows the old plate');
+  assert.match(await bp.textContent('#status'), /对照中/); await bp.keyboard.up('c'); await until(bp, () => window.__slice.getState().c === 0);
+  assert.ok((await S(bp)).scribe.alpha < 0.01); ok('hold C: the old city returns with the painter looking up out of the screen; release returns to the new scroll');
+  await bp.keyboard.press('z'); await until(bp, () => window.__slice.getState().state === 'OLD', 30000); await bp.waitForTimeout(300);
+  assert.equal(await T('#plate .zh'), '苇渡图'); assert.ok((await S(bp)).scribe.alpha > 0.99); ok('undo restores plate and painter');
+  await bp.keyboard.down('Space'); await until(bp, () => window.__slice.getState().state === 'REWRITING'); await bp.keyboard.up('Space'); await bp.waitForTimeout(300);
+  assert.equal((await S(bp)).inscribed, 1); assert.equal(await bp.getAttribute('#inscription', 'data-count'), '1'); ok('the inscription is written once only, not on a second pen-down');
+  await bp.setViewportSize({ width: 375, height: 700 }); await bp.waitForTimeout(500);
+  assert.ok(await bp.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth), 'no horizontal scroll at 375');
+  assert.ok(await bp.evaluate(() => { const r = document.getElementById('inscription').getBoundingClientRect(); const p = document.getElementById('plate').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && p.left >= 0 && p.right <= innerWidth; })); ok('375px wide: no horizontal scroll, plate and inscription stay on screen');
+  assert.deepEqual(bp.errs, []);
+}
 
 // reduced motion
 const rc = await b.newContext({ viewport: { width: 1600, height: 900 }, reducedMotion: 'reduce' });

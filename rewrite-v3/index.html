@@ -15,22 +15,27 @@
 <div class="roller right"><i></i></div>
 <div id="bookLabel" aria-hidden="true"><span lang="zh">史书 卷一</span></div>
 
+<div id="plate" aria-label="Title plate"><span class="zh" lang="zh"><span id="plateName">苇渡</span>图</span><span class="en"><span id="plateNameEn">Reedford</span> Scroll</span></div>
+
 <section id="slip" data-echo="false" aria-label="The written fact">
   <div class="cord"></div>
   <div class="card" id="card">
     <p class="zh" lang="zh">
-      <span id="zhOld">灰堡市建于永昌四十二年。</span>
-      <span id="zhNew">灰堡市从未建立。</span>
-      <span id="zhNote">他记得永昌四十二年。</span>
+      <span id="zhOld">永昌四十二年，苇渡筑城，画师绘图以记。</span>
+      <span id="zhNew">永昌四十二年，苇渡无城，亦无画师。</span>
+      <span id="zhNote">画师记得。</span>
     </p>
     <canvas id="strike"></canvas>
   </div>
   <div class="en">
-    <p id="enOld">City of Ashmere founded in year 42.</p>
-    <p id="enNew">City of Ashmere was never founded.</p>
-    <p id="enNote">He remembers year 42.</p>
+    <p id="enOld">In Yongchang 42 the city of Reedford was raised, and a painter set it down in ink.</p>
+    <p id="enNew">In Yongchang 42 there was no city at Reedford, and no painter.</p>
+    <p id="enNote">The painter remembers.</p>
   </div>
 </section>
+
+<div id="sealText" aria-hidden="true"><span class="zh" lang="zh">苇渡</span><span class="en">Reedford</span></div>
+<div id="inscription" data-shown="0" role="status"><span class="zh" lang="zh">既已写下，便将如此。</span><span class="en">So it is written, so it shall be.</span></div>
 
 <div id="brush" aria-hidden="true"><i class="shaft"></i><i class="ferrule"></i><i class="hair"></i></div>
 
@@ -40,7 +45,7 @@
   <button id="undoBtn" type="button">Undo <kbd>Z</kbd></button>
   <label class="scrub">Painting <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Rewrite progress"></label>
   <button id="reduceBtn" type="button" aria-pressed="false">Reduced motion: off</button>
-  <span id="status" role="status">The city stands. Hold Space to strike the line.</span>
+  <span id="status" role="status"><span id="statusZh" lang="zh">城在。按住空格，落笔改写。</span> <span id="statusEn">The city stands. Hold Space to strike the line.</span></span>
 </nav>
 
 <script src="core.js"></script>
