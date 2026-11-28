@@ -27,7 +27,7 @@ t('old city at t=0, new world at t=1 (same items)', () => {
   const v0 = v(0), v1 = v(1);
   W.items.forEach((i, k) => {
     if (i.kind === 'building') { assert.equal(v0[k], 1); assert.equal(v1[k], 0); }
-    if (i.kind === 'person') { assert.equal(v0[k], 0); assert.equal(v1[k], i.hero ? 0 : 1); }
+    if (i.kind === 'person') { assert.equal(v0[k], 0); assert.equal(v1[k], i.hero || i.extra ? 0 : 1); }
     if (['stone', 'tuft', 'ridge', 'crease'].includes(i.kind)) { assert.equal(v0[k], 0); assert.equal(v1[k], 1); }
     if (i.kind === 'ink') { assert.equal(v0[k], 0); assert.equal(v1[k], 1); }
   });
@@ -43,7 +43,7 @@ t('paper terrain and creases start before the last buildings sink (visible toget
   const W = C.buildWorld(); const at = (k) => W.items.filter((i) => i.kind === k).map((i) => C.itemValue(i, 0.45));
   assert.ok(at('ridge').some((v) => v > 0.3), 'ridges rising'); assert.ok(at('crease').some((v) => v > 0.3), 'creases showing');
   assert.ok(at('building').some((v) => v < 0.1) && at('building').some((v) => v > 0.9), 'buildings mixed');
-  assert.ok(W.items.filter((i) => i.kind === 'person' && !i.hero).every((p) => C.itemValue(p, 1) === 1), 'every non-hero person fully folds');
+  assert.ok(W.items.filter((i) => i.kind === 'person' && !i.hero && !i.extra).every((p) => C.itemValue(p, 1) === 1), 'every non-hero person fully folds');
 });
 t('buildings press in row by row: nearer rows start sinking before farther rows', () => {
   const bs = C.buildWorld().items.filter((i) => i.kind === 'building' && !i.hall);
@@ -105,7 +105,7 @@ t('zhNum and rollText', () => {
   assert.equal(C.rollText(32).zh, '册载：三十二人'); assert.equal(C.rollText(34).en, 'On the roll: thirty-four');
 });
 t('33 people on the table: 32 who fold plus Shen Yan; the roll counts down 33 to 1', () => {
-  const W = C.buildWorld(); const ps = W.items.filter((i) => i.kind === 'person');
+  const W = C.buildWorld(); const ps = W.items.filter((i) => i.kind === 'person' && !i.extra);
   assert.equal(ps.length, 33); assert.equal(ps.filter((p) => !p.hero).length, C.ROLL_N);
   let prev = 34; for (let x = 0; x <= 1.0001; x += 0.02) { const c = 33 - ps.filter((p) => !p.hero && C.itemValue(p, x) > 0.95).length; assert.ok(c <= prev); prev = c; }
   assert.equal(prev, 1);
@@ -143,5 +143,39 @@ t('the inscription exists only for a moment after the hold completes', () => {
   assert.equal(m.state, 'REWRITING'); let seen = 0; for (let i = 0; i < 400; i++) { m.step(16); seen = Math.max(seen, m.view().inscr); }
   assert.ok(seen > 0.9); for (let i = 0; i < 1000; i++) m.step(16); assert.equal(m.view().inscr, 0);
   const s = C.createMachine(); s.scrub(1); s.step(16); assert.equal(s.view().inscr, 0); s.forceRecord(1); assert.equal(s.view().inscr, 0);
+});
+t('undo leaves a residue: only an undo of a written world sets it; scrub and a normal rewrite never do', () => {
+  const m = C.createMachine(); assert.equal(m.residue, false);
+  m.undo(); assert.equal(m.residue, false, 'Z during OLD does nothing'); assert.equal(m.state, 'OLD');
+  m.press(); for (let i = 0; i < 100; i++) m.step(16); m.release();
+  for (let i = 0; i < 1000; i++) m.step(16); assert.equal(m.state, 'NEW'); assert.equal(m.residue, false, 'a normal rewrite leaves none');
+  m.scrub(0.4); m.scrub(1); m.scrub(0); assert.equal(m.residue, false, 'scrubbing is a debug control');
+  m.scrub(1); m.undo(); assert.equal(m.residue, true, 'residue as soon as the undo starts'); assert.equal(m.state, 'UNDOING');
+  for (let i = 0; i < 400; i++) m.step(16); assert.equal(m.state, 'OLD'); assert.equal(m.t, 0); assert.equal(m.residue, true, 'residue outlasts the undo');
+  m.undo(); assert.equal(m.residue, true, 'a second Z does not remove it'); m.scrub(0.5); m.scrub(0); assert.equal(m.residue, true, 'scrub does not clear it');
+  assert.equal(m.view().residue, true);
+  const s = C.createMachine(); s.scrub(0.5); s.undo(); assert.equal(s.residue, true, 'Z in the middle of a scrub counts');
+  const r = C.createMachine(); r.press(); for (let i = 0; i < 100; i++) r.step(16); r.undo(); assert.equal(r.residue, true, 'Z during the rewrite counts');
+  const w = C.createMachine(); w.press(); w.step(300); w.undo(); assert.equal(w.residue, false, 'Z while only holding the pen does nothing');
+});
+t('with the residue the roll counts 34, ends at two after a rewrite and three after the record', () => {
+  assert.equal(C.rollBase(false), 33); assert.equal(C.rollBase(true), 34);
+  assert.equal(C.rollCount(0, false, false), 33); assert.equal(C.rollCount(0, true, false), 34);
+  assert.equal(C.rollCount(32, false, false), 1); assert.equal(C.rollCount(32, true, false), 2);
+  assert.equal(C.rollCount(32, false, true), 2); assert.equal(C.rollCount(32, true, true), 3);
+  assert.deepEqual(C.rollText(C.rollCount(0, true, false)), { zh: '册载：三十四人', en: 'On the roll: thirty-four' });
+  assert.deepEqual(C.rollText(3), { zh: '册载：三人', en: 'On the roll: three' });
+  for (let n = 1; n <= 34; n++) { assert.ok(C.rollText(n).zh.startsWith('册载：') && C.rollText(n).zh.endsWith('人')); assert.ok(!/[,.:;()]/.test(C.rollText(n).zh)); }
+  assert.equal(C.zhNum(34), '三十四'); assert.equal(C.enNum(34), 'thirty-four');
+  assert.equal(C.FACT.residue.zh, '多了一人。'); assert.equal(C.FACT.residue.en, 'One too many.');
+});
+t('the extra red-hat figure exists in the world, is not one of the 32, never folds and stands in the open plaza', () => {
+  const W = C.buildWorld(); const ex = W.items.filter((i) => i.extra);
+  assert.equal(ex.length, 1); assert.equal(ex[0].kind, 'person'); assert.equal(ex[0].hero, false);
+  assert.equal(W.items[W.items.length - 1], ex[0], 'appended last so the earlier layout is unchanged');
+  assert.equal(W.items.filter((i) => i.kind === 'person' && !i.hero && !i.extra).length, C.ROLL_N);
+  for (let x = 0; x <= 1.001; x += 0.1) assert.equal(C.itemValue(ex[0], x), 0);
+  assert.ok(!W.items.some((b) => b.kind === 'building' && ex[0].x > b.x - 6 && ex[0].x < b.x + b.w + 6 && ex[0].y > b.y - 6 && ex[0].y < b.y + b.d + 6), 'no building covers the plaza centre');
+  assert.ok(!W.items.some((p) => p.kind === 'person' && p !== ex[0] && Math.hypot(p.x - ex[0].x, p.y - ex[0].y) < 20), 'nobody else stands on it');
 });
 console.log(n + ' passed');

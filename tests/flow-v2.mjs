@@ -66,8 +66,14 @@ const fpVis = await pg.evaluate(() => { const e = document.querySelector('.bx.b.
 assert.ok(fpVis && fpVis[0] !== 'none' && +fpVis[1] > 0.5, 'sunk building leaves a visible footprint ' + fpVis);
 assert.ok(mid.counts.ridges > 0 && mid.counts.creases > 0, 'terrain and creases show mid-rewrite');
 ok('hold rewrites the same world progressively; sunk buildings leave pressed footprints; ridges and creases rise');
-await pg.keyboard.press('z'); await pg.waitForTimeout(300); assert.equal((await S(pg)).state, 'UNDOING'); ok('Z undoes');
-await pg.waitForTimeout(4500); assert.equal((await S(pg)).state, 'OLD');
+// Z during the rewrite runs on its own page: an undo leaves a residue that would change the counts the rest of this page asserts
+const zc = await b.newContext({ viewport: { width: 1600, height: 900 } }); const zp = await open(BASE, zc);
+await zp.keyboard.down('Space'); await zp.waitForFunction(() => window.__slice.getState().state === 'REWRITING', null, { timeout: 30000 }); await zp.keyboard.up('Space');
+await zp.waitForTimeout(3000); await zp.keyboard.press('z'); await zp.waitForTimeout(100); assert.equal((await S(zp)).state, 'UNDOING'); ok('Z undoes');
+await zp.waitForFunction(() => document.getElementById('statusEn').textContent === 'The city rises.', null, { timeout: 5000 });
+await zp.waitForFunction(() => window.__slice.getState().state === 'OLD', null, { timeout: 40000 }); assert.equal((await S(zp)).residue, true);
+await zp.close(); await zc.close();
+assert.equal((await S(pg)).residue, false); assert.equal((await S(pg)).extraVisible, false);
 
 await pg.evaluate(() => window.__slice.setProgress(1)); await pg.waitForTimeout(700);
 const nw = await S(pg);
@@ -109,9 +115,36 @@ ok('roll call lights ' + distinct.size + ' impressions in order, then 册载：�
 await pg.evaluate(() => window.__slice.setRoll(7)); let hs = await S(pg); assert.equal(hs.litIndex, 6); assert.equal(hs.rollIdx, 7); assert.equal(hs.record, 0); assert.equal(hs.roll, 1);
 await pg.evaluate(() => window.__slice.setRecord(0.2)); hs = await S(pg); assert.ok(hs.record > 0.1 && hs.record < 0.3); assert.equal(hs.roll, 1);
 await pg.evaluate(() => window.__slice.setRecord(1)); assert.equal((await S(pg)).roll, 2); ok('setRoll / setRecord hooks');
-// undo leaves the roll behind: counter back to 33 at the old city
-await pg.keyboard.press('z'); await pg.waitForFunction(() => window.__slice.getState().state === 'OLD', null, { timeout: 40000 });
-const un = await S(pg); assert.equal(un.roll, 33); assert.equal(un.record, 0); assert.equal(un.rollIdx, 0); assert.equal(un.lastOn, false); ok('undo resets roll, record and counter');
+// ending A rest: no extra figure, no residue note. Then Z: ending B
+assert.equal((await S(pg)).extraVisible, false, 'the extra never appears without a Z'); assert.equal((await S(pg)).residueNoteOn, false);
+assert.equal(await pg.evaluate(() => getComputedStyle(document.querySelector('.tok.extra')).display), 'none'); assert.equal(await pg.evaluate(() => document.querySelectorAll('.tok.extra').length), 1);
+await pg.keyboard.press('z'); await pg.waitForTimeout(300); assert.equal((await S(pg)).residue, true, 'the residue exists as soon as the undo starts');
+await pg.waitForFunction(() => window.__slice.getState().state === 'OLD', null, { timeout: 40000 }); await pg.waitForTimeout(400);
+const un = await S(pg); assert.equal(un.record, 0); assert.equal(un.rollIdx, 0); assert.equal(un.lastOn, false); ok('undo resets roll call and record');
+assert.equal(un.roll, 34); assert.equal(await rollNow(), '册载：三十四人 | On the roll: thirty-four');
+assert.ok(un.counts.buildings > 40 && un.counts.buildings === old0.counts.buildings, 'the city is back'); assert.equal(un.counts.folds, 0); assert.equal(un.counts.people, 34, '33 stood up plus the extra');
+assert.equal(un.extraVisible, true); assert.equal(await pg.evaluate(() => [...document.querySelectorAll('.tok.extra')].filter((e) => getComputedStyle(e).display !== 'none').length), 1);
+assert.equal(await pg.evaluate(() => !!document.querySelector('.tok.extra .hd.hat.red')), true, 'red hat');
+assert.equal(un.heroFacing, 'camera'); assert.ok(un.heroHeading < 5);
+assert.equal(un.residueNoteOn, true); assert.equal(await pg.evaluate(() => document.getElementById('dock').dataset.resid), 'true');
+const rtxt = await pg.evaluate(() => document.getElementById('echo2').textContent); assert.ok(rtxt.includes('多了一人。') && rtxt.includes('One too many.'));
+assert.equal(await pg.evaluate(() => +getComputedStyle(document.querySelector('.note.resid .hw')).clipPath.length > 0 && +document.querySelector('.note.resid').style.getPropertyValue('--m')), 1);
+assert.equal(un.marginOn, false, 'no roll call margin in the residue state'); assert.equal(un.ringOn, false);
+assert.equal(await pg.evaluate(() => document.getElementById('statusEn').textContent.startsWith('The city rises')), true);
+ok('ending B: city restored, 册载：三十四人 / On the roll: thirty-four, one red-hat figure, Shen Yan faces the camera, 多了一人。 / One too many.');
+await pg.waitForTimeout(3000); assert.equal((await S(pg)).rollIdx, 0, 'no roll call runs in the residue state'); assert.equal((await S(pg)).record, 0);
+await pg.keyboard.press('z'); await pg.waitForTimeout(300); let sec = await S(pg); assert.equal(sec.state, 'OLD'); assert.equal(sec.residue, true); assert.equal(sec.extraVisible, true); ok('a second Z does not remove the extra');
+await pg.reload(); await pg.waitForTimeout(700); sec = await S(pg); assert.equal(sec.residue, true); assert.equal(sec.extraVisible, true); assert.equal(sec.roll, 34); assert.equal(sec.heroFacing, 'camera');
+assert.equal(await pg.evaluate(() => localStorage.getItem('rewrite-v2.world')), 'old+residue'); ok('the residue survives a reload');
+await pg.evaluate(() => window.__slice.setProgress(0.5)); await pg.evaluate(() => window.__slice.setProgress(0)); assert.equal((await S(pg)).residue, true); ok('scrubbing does not clear it');
+// compare in the restored world: the old world as it was, Shen Yan at his desk writing, the extra still there
+await pg.keyboard.down('c'); await pg.waitForFunction(() => window.__slice.getState().c === 1, null, { timeout: 30000 });
+let cs = await S(pg); assert.equal(cs.heroFacing, 'page'); assert.equal(cs.extraVisible, true);
+assert.equal(await pg.evaluate(() => document.getElementById('world').classList.contains('scribe') && getComputedStyle(document.querySelector('.bx.desk')).display !== 'none'), true);
+await pg.keyboard.up('c'); await pg.waitForFunction(() => window.__slice.getState().c === 0, null, { timeout: 30000 }); assert.equal((await S(pg)).heroFacing, 'camera'); ok('compare with the residue shows the writing pose and the extra');
+// a later rewrite counts 34 - folds and the record makes it three; the extra stays standing
+await pg.evaluate(() => window.__slice.setProgress(1)); await pg.waitForTimeout(600); cs = await S(pg); assert.equal(cs.roll, 2); assert.equal(cs.extraVisible, true); assert.equal(cs.residueNoteOn, false);
+await pg.evaluate(() => window.__slice.setRecord(1)); assert.equal((await S(pg)).roll, 3); assert.equal(await rollNow(), '册载：三人 | On the roll: three'); ok('rewriting again with the residue: 二人, then 三人 at the record');
 await pg.evaluate(() => window.__slice.setProgress(1)); await pg.waitForFunction(() => window.__slice.getState().haunt > 0.95, null, { timeout: 40000 });
 const pressed = () => pg.evaluate(() => document.getElementById('compareBtn').getAttribute('aria-pressed'));
 const until = (fn) => pg.waitForFunction(fn, null, { timeout: 30000 });
@@ -119,6 +152,20 @@ await pg.keyboard.down('c'); await until(() => window.__slice.getState().c === 1
 assert.equal(await pressed(), 'true'); assert.ok((await S(pg)).counts.buildings > 40);
 await pg.keyboard.up('c'); await until(() => window.__slice.getState().c === 0 && document.getElementById('compareBtn').getAttribute('aria-pressed') === 'false');
 assert.equal(await pressed(), 'false'); assert.equal((await S(pg)).counts.buildings, 0); ok('hold C compares, release returns');
+
+// the reveal without any residue: hold C in the new world shows the old city, Shen Yan seated at his desk beside the 灰 he has just written
+const cc = await b.newContext({ viewport: { width: 1600, height: 900 } }); const cp = await open(BASE + '?state=new&haunt=1', cc);
+let rs = await S(cp); assert.equal(rs.residue, false); assert.equal(rs.heroFacing, 'camera'); assert.equal(rs.counts.buildings, 0);
+assert.equal(await cp.evaluate(() => document.getElementById('world').classList.contains('scribe')), false);
+await cp.keyboard.down('c'); await cp.waitForFunction(() => window.__slice.getState().c === 1, null, { timeout: 30000 });
+rs = await S(cp); assert.ok(rs.counts.buildings > 40); assert.equal(rs.heroFacing, 'page'); assert.equal(rs.heroHeading, 0); assert.equal(rs.extraVisible, false);
+const wr = await cp.evaluate(() => ({ toks: document.querySelectorAll('.tok.shen').length, scribe: document.getElementById('world').classList.contains('scribe'), desk: getComputedStyle(document.querySelector('.bx.desk')).display,
+  dot: getComputedStyle(document.querySelector('.txt .hui'), '::after').display, pen: getComputedStyle(document.querySelector('.txt .hui'), '::before').display, hui: document.querySelector('.txt .hui').textContent, hpen: !!document.querySelector('.tok.shen .hpen') }));
+assert.deepEqual(wr, { toks: 1, scribe: true, desk: 'block', dot: 'block', pen: 'block', hui: '灰', hpen: true });
+await cp.keyboard.up('c'); await cp.waitForFunction(() => window.__slice.getState().c === 0, null, { timeout: 30000 });
+rs = await S(cp); assert.equal(rs.counts.buildings, 0); assert.equal(rs.heroFacing, 'camera'); assert.equal(await cp.evaluate(() => document.getElementById('world').classList.contains('scribe')), false);
+ok('hold C shows the old city with Shen Yan writing beside 灰; release returns to the new world');
+await cc.close();
 
 // camera orbit
 const y0 = (await S(pg)).yaw;

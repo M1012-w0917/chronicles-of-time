@@ -254,3 +254,17 @@ body.reduced .pool { animation: none; }
 #dock[data-last="true"] .echo .last { display: block; }
 .status .zh { margin-right: 8px; }
 @media (max-width: 480px) { .fact .zh { font-size: 17px; } .fact .en { font-size: 11px; } .scrubL input { width: 90px; } #head span { display: none; } #inscr .zh { font-size: 26px; } }
+
+/* undo residue: the red-hat figure at the plaza centre, the margin note it leaves, Shen Yan's desk and the pen beside the glyph he has just written */
+.tok .hd.hat.red { background: #b3261e; box-shadow: inset -1px -1px 0 rgba(0, 0, 0, .3), 0 -1px 0 #7d1812; border-radius: 50% 50% 14% 14%; }
+.echo2 { grid-column: 1 / -1; display: none; font-size: 13px; color: #f4d9a0; border-top: 1px dashed rgba(214, 170, 90, .4); padding-top: 5px; }
+.echo2 .zh { margin-right: 10px; }
+.echo2 .en { font-style: italic; color: #cdb98e; }
+#dock[data-resid="true"] .echo2 { display: block; }
+.bx.desk { display: none; }
+.scribe .bx.desk { display: block; }
+.txt .hui { position: relative; }
+.txt .hui::before, .txt .hui::after { content: ""; position: absolute; display: none; }
+.scribe .txt .hui::before, .scribe .txt .hui::after { display: block; }
+.txt .hui::after { left: 100%; top: 62%; width: 7px; height: 4px; margin-left: 1px; border-radius: 50%; background: #7a1a14; box-shadow: 4px 1px 0 -1px #2a0f0c; }
+.txt .hui::before { left: calc(100% + 7px); top: 58%; width: 3px; height: 17px; background: linear-gradient(#2c211c 78%, #b08a3a 78%); transform-origin: 50% 100%; transform: rotate(-52deg); }

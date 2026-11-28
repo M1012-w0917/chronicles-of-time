@@ -26,7 +26,7 @@ export async function runScenario(b, BASE, { video, log = () => {}, viewport = {
   const mid = await S(); assert.ok(mid.counts.buildings < old0.counts.buildings && mid.counts.buildings > 0 && mid.counts.footprints > 0, JSON.stringify(mid)); step('3 hold full: mid-rewrite, ' + mid.counts.buildings + ' buildings left, ' + mid.counts.footprints + ' footprints');
   await pg.keyboard.press('z'); await stateIs('UNDOING'); await stateIs('OLD'); assert.equal((await S()).t, 0); step('4 undo mid-rewrite returns to the old city'); await hold(800);
   await pg.keyboard.down('Enter'); await stateIs('REWRITING'); await pg.keyboard.up('Enter'); step('5 chained rewrite #2 started with Enter');
-  await stateIs('NEW'); const nw = await S(); assert.equal(nw.counts.buildings, 0); assert.equal(nw.counts.people, 1); assert.ok(nw.counts.footprints > 0 && nw.counts.folds > 0); step('6 new world reached: ' + nw.counts.footprints + ' footprints, ' + nw.counts.folds + ' folds');
+  await stateIs('NEW'); const nw = await S(); assert.equal(nw.counts.buildings, 0); assert.equal(nw.counts.people, nw.residue ? 2 : 1); assert.ok(nw.counts.footprints > 0 && nw.counts.folds > 0); step('6 new world reached: ' + nw.counts.footprints + ' footprints, ' + nw.counts.folds + ' folds');
 
   // 4 dwell then haunt
   await hold(2500); await until(() => window.__slice.getState().haunt > 0.95); const h = await S(); assert.ok(h.heroHeading < 5);

@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id);
   const q = new URLSearchParams(location.search);
   const world = $('world'), cam = $('cam'), stage = $('stage'), dock = $('dock');
-  const debug = ['t', 'state', 'haunt', 'w', 'reduced', 'roll', 'record'].some((k) => q.has(k));
+  const debug = ['t', 'state', 'haunt', 'w', 'reduced', 'roll', 'record', 'residue'].some((k) => q.has(k));
   const mql = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
   const hsl = (h, s, l, a) => 'hsl(' + h + ' ' + s + '% ' + Math.max(0, Math.min(100, l)) + '%' + (a == null ? '' : ' / ' + a) + ')';
@@ -68,6 +68,7 @@
 
   // ---------- the model: items from core.buildWorld ----------
   const W = C.buildWorld(1842);
+  const HERO = W.items.find((i) => i.hero);
   const parts = { text: null };
   W.items.forEach((it) => {
     if (it.kind === 'ink') {
@@ -114,7 +115,7 @@
         an.style.transform = 'translate3d(' + it.x + 'px,' + it.y + 'px,2.5px) rotateZ(-18deg)';
         it.anom = an;
       }
-      if (!it.hero) { // the folded-paper impression this person leaves when they fold flat
+      if (!it.hero && !it.extra) { // the folded-paper impression this person leaves when they fold flat
         const imp = el('div', 'imp', world);
         imp.style.transform = 'translate3d(' + (it.x - 10) + 'px,' + (it.y - 18) + 'px,2px) rotateZ(' + Math.round(it.face * 90) + 'deg)';
         it.imp = imp;
@@ -124,10 +125,11 @@
       if (it.hero) el('div', 'ring', t);
       el('div', 'base', t);
       const up = el('div', 'up', t);
-      const face = (extra) => '<i class="hd' + (it.head ? ' hat' : '') + '"></i><i class="bd"></i>' + (extra || '');
+      const face = (extra) => '<i class="hd' + (it.head ? ' hat' : '') + (it.extra ? ' red' : '') + '"></i><i class="bd"></i>' + (extra || '');
       // Shen Yan holds a small pen at hand height; his pointing arm is raised by the record stage
       el('div', 'fc ft', up, face(it.hero ? '<i class="hpen"></i><i class="arm"></i>' : '')); el('div', 'fc bk', up, face());
       if (it.hero) t.classList.add('shen');
+      if (it.extra) { t.classList.add('extra'); t.style.display = 'none'; }
       it.el = t; it.up = up;
     }
   });
@@ -135,7 +137,7 @@
   // text lying on the left page, margin note and the printed roll on the right. Every Chinese line has its own English caption.
   const F = C.FACT;
   const txt = el('div', 'txt', world,
-    '<div class="ln old" lang="zh">' + F.old.zh + '</div><div class="cap">' + F.old.en + '</div>' +
+    '<div class="ln old" lang="zh">' + F.old.zh.replace('灰', '<span class="hui">灰</span>') + '</div><div class="cap">' + F.old.en + '</div>' +
     '<div class="ln neu" lang="zh">' + F.neu.zh + '</div><div class="cap capn">' + F.neu.en + '</div>');
   txt.style.top = '0px'; txt.style.transform = 'translate3d(-474px,190px,4px)';
   const note = el('div', 'note', world,
@@ -147,6 +149,11 @@
   const roll = el('div', 'roll', world, '<div class="zh" lang="zh"></div><div class="en"></div>');
   roll.style.transform = 'translate3d(44px,282px,4px)';
   const rollZh = roll.firstChild, rollEn = roll.lastChild;
+  // the residue note (an undo leaves it) and Shen Yan's desk, which stands under him only while he sits writing in the old world
+  const rnote = el('div', 'note resid', world, '<div class="hw" lang="zh">' + F.residue.zh + '</div><div class="cap">margin note, in no one\'s hand: “' + F.residue.en + '”</div>');
+  rnote.style.transform = 'translate3d(48px,150px,4px)';
+  const desk = box(world, { cls: 'desk', x: HERO.x - 20, y: HERO.y + 4, z: 0, w: 40, d: 11, h: 10,
+    c: { t: '#8a6a3c', s: '#5b4426', n: '#4a371e', w: '#6b5230', e: '#3d2d18' } });
   // the red ring that unfolds under the pen at the record stage
   const penRing = el('div', 'pen-ring', world);
 
@@ -168,7 +175,9 @@
 
   if (q.has('state')) machine.setState(q.get('state') === 'new' ? 'new' : 'old');
   else if (q.has('t')) machine.scrub(parseFloat(q.get('t')));
-  else if (store.get() === 'new') machine.restore('new');
+  else if ((store.get() || '').split('+')[0] === 'new') machine.restore('new');
+  if (q.has('residue')) machine.setResidue(q.get('residue') !== '0');
+  else if ((store.get() || '').split('+').includes('residue')) machine.setResidue(true);
   if (q.has('w')) machine.setWrite(parseFloat(q.get('w')));
   if (q.has('haunt')) machine.forceHaunt(parseFloat(q.get('haunt')));
   if (q.has('roll')) machine.forceRoll(parseFloat(q.get('roll')));
@@ -177,8 +186,9 @@
 
   // ---------- render ----------
   const last = { yaw: null, key: '' };
-  const imps = W.items.filter((i) => i.kind === 'person' && !i.hero); // the roll call lights these in item order
-  const cache = { n: -1, lit: -1, pulse: -1, inscr: '' };
+  const imps = W.items.filter((i) => i.kind === 'person' && !i.hero && !i.extra);
+  const EXTRA = W.items.find((i) => i.extra); // the roll call lights these in item order
+  const cache = { n: -1, lit: -1, pulse: -1, inscr: '', facing: '' };
   const folded = () => imps.filter((i) => i.val > 0.95).length;
   let ghostRaf = 0;
   const setV = (e, name, v) => e.style.setProperty(name, v);
@@ -200,6 +210,11 @@
   function render(force) {
     const v = machine.view();
     const td = v.td, hs = C.hauntState(v.haunt);
+    // after an undo Shen Yan faces the camera in the restored old world; the compare (the old world as it was) puts him back at his desk
+    const resFace = machine.residue ? (1 - machine.c) * (1 - C.smooth(C.progress(td, 0, 0.15))) : 0;
+    const hh = Math.max(v.haunt, resFace), hsH = C.hauntState(hh);
+    const facing = hh > 0.5 ? 'camera' : td < 0.5 ? 'page' : 'away';
+    if (cache.facing !== facing) { world.classList.toggle('scribe', facing === 'page'); cache.facing = facing; }
     const yaw = cm.yaw + cm.uy + cm.sway;
     const pitch = Math.max(28, Math.min(80, cm.pitch + cm.up));
     const vw = window.innerWidth, vh = window.innerHeight;
@@ -237,15 +252,15 @@
         it.up.style.transform = 'rotateX(' + (-90 * (1 - val)).toFixed(2) + 'deg)';
         setV(it.el, '--o', o.toFixed(3));
         if (it.imp) { const io = C.smooth(C.progress(val, 0.55, 0.4)); setV(it.imp, '--o', io.toFixed(3)); it.imp.style.display = io < 0.01 ? 'none' : ''; }
-        it.el.style.display = o < 0.01 ? 'none' : '';
-        const heading = it.hero ? C.heroHeading(td, v.haunt) : it.face * 40;
-        const s = it.hero ? hs.scale : 1;
+        it.el.style.display = o < 0.01 || (it.extra && !machine.residue) ? 'none' : '';
+        const heading = it.hero ? C.heroHeading(td, hh) : it.extra ? 180 : it.face * 40;
+        const s = it.hero ? hsH.scale : 1;
         it.el.style.transform = 'translate3d(' + it.x + 'px,' + it.y + 'px,0) rotateZ(' + (-yaw + heading).toFixed(2) + 'deg) scale(' + s.toFixed(3) + ')';
         if (it.hero) {
-          const ring = it.el.querySelector('.ring'); setV(ring, '--o', hs.ring.toFixed(3));
+          const ring = it.el.querySelector('.ring'); setV(ring, '--o', hsH.ring.toFixed(3));
           setV(it.el, '--rec', v.record.toFixed(3));
           // the mark is faint once the world is new and sharpens as the haunt rises
-          const ao = C.smooth(C.progress(td, 0.8, 0.2)) * (0.34 + 0.66 * hs.ring);
+          const ao = C.smooth(C.progress(td, 0.8, 0.2)) * (0.34 + 0.66 * hsH.ring);
           setV(it.anom, '--o', ao.toFixed(3)); it.anom.style.display = ao < 0.01 ? 'none' : '';
         }
       }
@@ -254,7 +269,7 @@
 
     // the roll: 33 - folded people; at the record stage Shen Yan corrects it by hand to two
     const two = v.record >= 0.5;
-    const n = two ? 2 : 33 - folded();
+    const n = C.rollCount(folded(), machine.residue, two);
     if (cache.n !== n || cache.two !== two) {
       const rt = C.rollText(n);
       rollZh.textContent = rt.zh; rollEn.textContent = rt.en; roll.classList.toggle('fixed', two);
@@ -282,6 +297,9 @@
     const ls = C.lineState(td, wq);
     setV(txt, '--strike', ls.strike.toFixed(3)); setV(txt, '--oldO', ls.oldFade.toFixed(3)); setV(txt, '--nr', ls.newReveal.toFixed(3));
     setV(note, '--m', hs.margin.toFixed(3));
+    const rv = machine.residue ? 1 - C.smooth(C.progress(td, 0.05, 0.2)) : 0;
+    setV(rnote, '--m', rv.toFixed(3)); rnote.style.display = rv < 0.01 ? 'none' : '';
+    dock.dataset.resid = String(rv > 0.5);
 
     const ps = C.penState(td, wq);
     const px = -474 + 8 + ps.x * 200, py = 214 + 100;
@@ -305,10 +323,11 @@
       TURN: ['他转过身来，面朝镜头。', 'He turns to face you.'],
       ROLL: ['他在点名。', 'He is calling the roll.'],
       RECORD: ['册载：二人。', 'On the roll: two.'],
-      UNDOING: ['撤回中：书页记得旧城。', 'Undoing: the page remembers the old city.'],
+      UNDOING: ['城升起了。', 'The city rises.'],
+      RISEN: ['城升起了。再按住落笔，可再改写这一句。', 'The city rises. Hold to rewrite the line again.'],
       SCRUB: ['在两个世界之间拖动。', 'Scrubbing between the two worlds.'],
     };
-    const key = machine.state === 'NEW' ? (v.record > 0.5 ? 'RECORD' : v.rollIdx > 0 ? 'ROLL' : v.haunt > 0.02 ? 'TURN' : 'NEW') : machine.state;
+    const key = machine.state === 'OLD' && machine.residue ? 'RISEN' : machine.state === 'NEW' ? (v.record > 0.5 ? 'RECORD' : v.rollIdx > 0 ? 'ROLL' : v.haunt > 0.02 ? 'TURN' : 'NEW') : machine.state;
     if (dock.dataset.msg !== key) {
       dock.dataset.msg = key;
       $('statusZh').textContent = MSG[key][0]; $('statusEn').textContent = MSG[key][1];
@@ -360,8 +379,9 @@
   window.addEventListener('resize', () => render(true));
 
   // ---------- loop ----------
-  let prev = performance.now(), clock = 0, savedAs = machine.settled;
-  function persist() { if (machine.settled !== savedAs) { savedAs = machine.settled; if (!debug) store.set(savedAs); } }
+  const saveKey = () => machine.settled + (machine.residue ? '+residue' : '');
+  let prev = performance.now(), clock = 0, savedAs = saveKey();
+  function persist() { const k = saveKey(); if (k !== savedAs) { savedAs = k; if (!debug) store.set(k); } }
   function frame(now) {
     const dt = Math.min(1000, now - prev); prev = now; clock += dt;
     machine.step(dt);
@@ -387,19 +407,20 @@
       W.items.forEach((it) => {
         const val = C.itemValue(it, v.td);
         if (it.kind === 'building' && val > 0.5) n.buildings++;
-        if (it.kind === 'person' && val < 0.5) n.people++;
+        if (it.kind === 'person' && val < 0.5 && (!it.extra || machine.residue)) n.people++;
         if (it.kind === 'stone' && val > 0.5) n.stones++;
         if (it.kind === 'tuft' && val > 0.5) n.tufts++;
         if (it.kind === 'ink' && val < 0.5) n.ink++;
         if (it.kind === 'ridge' && val > 0.5) n.ridges++;
         if (it.kind === 'crease' && val > 0.5) n.creases++;
-        if (it.kind === 'person' && !it.hero && val > 0.95) n.folds++;
+        if (it.kind === 'person' && !it.hero && !it.extra && val > 0.95) n.folds++;
         if (it.kind === 'building' && val < 0.004) n.footprints++;
       });
       const hero = W.items.find((i) => i.hero);
       const hsNow = C.hauntState(v.haunt), ml = C.smooth(C.progress(v.record, 0.7, 0.3));
       const rt = C.rollText(cache.n);
-      return { roll: cache.n, rollZh: rt.zh, rollEn: rt.en, rollIdx: v.rollIdx, litIndex: v.lit, record: v.record, pulse: v.pulse,
+      return { residue: machine.residue, extraVisible: machine.residue && EXTRA.el.style.display !== 'none', heroFacing: cache.facing,
+        residueNoteOn: dock.dataset.resid === 'true', roll: cache.n, rollZh: rt.zh, rollEn: rt.en, rollIdx: v.rollIdx, litIndex: v.lit, record: v.record, pulse: v.pulse,
         marginOn: hsNow.margin > 0.5, lastOn: ml > 0.5, ringOn: v.record > 0.5, inscriptionOn: v.inscr > 0.01,
         inscription: $('inscr').textContent, state: machine.state, t: machine.t, td: v.td, w: machine.w, c: machine.c, haunt: machine.haunt, reduced: machine.reduced,
         heroHeading: C.heroHeading(v.td, v.haunt), yaw: cm.yaw + cm.uy + cm.sway, pitch: cm.pitch + cm.up, zoom: cm.zoom, counts: n, heroFold: C.itemValue(hero, v.td) };

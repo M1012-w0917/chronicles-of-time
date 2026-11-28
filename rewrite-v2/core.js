@@ -12,6 +12,7 @@
     note: { zh: '他记得三十二个名字，一个不少。', en: 'He remembers thirty-two names. None is missing.' },
     noteLast: { zh: '其一，执笔者。', en: 'One of them holds the pen.' },
     inscription: { zh: '既已写下，便将如此。', en: 'So it is written, so it shall be.' },
+    residue: { zh: '多了一人。', en: 'One too many.' },
   };
   const TIMING = { holdMs: 1400, cancelMs: 450, rewriteMs: 9000, undoMs: 4200, compareMs: 380, hauntDelayMs: 1800, hauntMs: 7500, reducedStageMs: 1500,
     rollStartMs: 8000, rollPulseMs: 380, recordMs: 2500, restPulseMs: 1200, inscribeMs: 2600 };
@@ -24,6 +25,9 @@
   const EN_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
   const enNum = (n) => n < 20 ? EN_ONES[n] : EN_TENS[Math.floor(n / 10)] + (n % 10 ? '-' + EN_ONES[n % 10] : '');
   const rollText = (n) => ({ zh: '册载：' + zhNum(n) + '人', en: 'On the roll: ' + enNum(n) });
+  // the roll the footer prints: 33 on the table at the start, 34 once the undo has left its residue; the record stage adds one (the writer)
+  const rollBase = (residue) => residue ? 34 : 33;
+  const rollCount = (folds, residue, record) => rollBase(residue) - folds + (record ? 1 : 0);
   const PAGE = { w: 500, d: 640 };
   const WAVE_ORIGIN = { x: -250, y: 272 }; // where the printed line sits: the rewrite spreads from here
   const WAVE_REACH = 900;
@@ -51,6 +55,7 @@
   const VSTREETS = [-310, -160, 0, 160, 310];
   const HSTREETS = [-193, -55, 83];
   const CITY = { x0: -440, x1: 440, y0: -300, y1: 205 };
+  const EXTRA_POS = { x: -20, y: -52 }; // plaza centre, at the crossing of the open gutter street and the open street y=-55 (shifted so no one else stands on it)
   const HERO_POS = { x: -250, y: 83 }; // the study: on the street nearest the printed line, facing the page
 
   function buildWorld(seed) {
@@ -139,6 +144,8 @@
       const x = -380 + r() * 760, y = -240 + r() * 330, len = 110 + r() * 170, ang = (r() - 0.5) * 80 + (i % 2 ? 90 : 0);
       add({ kind: 'crease', x, y, len, ang, delay: 0.1 + 0.36 * distN(x, y) + r() * 0.04, dur: 0.24 });
     }
+    // the residue of an undo: one red-hat paper figure at the plaza centre, back to the camera. It is not one of the 32 and never folds.
+    add({ kind: 'person', hero: false, extra: true, x: EXTRA_POS.x, y: EXTRA_POS.y, color: [2, 62, 40], head: 1, face: 0, delay: 0, dur: 0.16 });
     return { items, seed: seed == null ? 1842 : seed };
   }
 
@@ -148,7 +155,7 @@
     const p = smooth(progress(t, it.delay, it.dur));
     switch (it.kind) {
       case 'building': return 1 - p;
-      case 'person': return it.hero ? 0 : p;
+      case 'person': return it.hero || it.extra ? 0 : p;
       case 'stone': case 'tuft': case 'ridge': case 'crease': return p;
       case 'ink': return p;
       default: return 0;
@@ -202,7 +209,7 @@
     opts = opts || {};
     const T = Object.assign({}, TIMING, opts.timing || {});
     const m = { state: 'OLD', t: 0, w: 0, c: 0, haunt: 0, held: false, comparing: false, reduced: !!opts.reduced,
-      hauntClock: 0, stageClock: 0, settled: null, rollIdx: 0, lit: -1, pulse: 0, record: 0, inscr: 0, holdClock: false };
+      hauntClock: 0, stageClock: 0, settled: null, residue: !!opts.residue, rollIdx: 0, lit: -1, pulse: 0, record: 0, inscr: 0, holdClock: false };
     const settle = () => { m.settled = m.state === 'NEW' ? 'new' : 'old'; };
     settle();
 
@@ -211,7 +218,8 @@
     m.setCompare = (on) => { m.comparing = !!on; };
     m.undo = () => {
       m.inscr = 0;
-      if (m.state === 'REWRITING' || m.state === 'NEW' || m.state === 'SCRUB') {
+      if (m.state === 'REWRITING' || m.state === 'NEW' || (m.state === 'SCRUB' && m.t > 0)) {
+        m.residue = true; // the cost: the city rises again, the one it left behind stays
         m.state = 'UNDOING'; m.stageClock = 0; m.syncRoll();
       }
     };
@@ -277,14 +285,15 @@
     m.forceHaunt = (h) => { m.hauntClock = T.hauntDelayMs + clamp(h) * T.hauntMs; m.haunt = clamp(h); };
     m.snapshot = () => ({ settled: m.settled });
     m.restore = (s) => { if (s === 'new') m.scrub(1); };
+    m.setResidue = (on) => { m.residue = !!on; };
     m.view = () => {
       const k = 1 - m.c, p = m.inscr > 0 ? 1 - m.inscr / T.inscribeMs : 1;
       const inscr = m.inscr <= 0 ? 0 : m.reduced ? 1 : smooth(progress(p, 0, 0.15)) * (1 - smooth(progress(p, 0.6, 0.4)));
-      return { td: displayT(m.t, m.c), w: m.w * k, haunt: m.haunt * k, state: m.state, rollIdx: m.rollIdx, lit: m.c > 0.01 ? -1 : m.lit, pulse: m.pulse * k, record: m.record * k, inscr };
+      return { td: displayT(m.t, m.c), w: m.w * k, haunt: m.haunt * k, state: m.state, residue: m.residue, rollIdx: m.rollIdx, lit: m.c > 0.01 ? -1 : m.lit, pulse: m.pulse * k, record: m.record * k, inscr };
     };
     return m;
   }
 
   return { FACT, TIMING, PAGE, WAVE_ORIGIN, HERO_POS, CITY, clamp, smooth, progress, rng, distN, buildWorld, itemValue, meadow,
-    lineState, penState, hauntState, heroHeading, rollStage, ROLL_N, zhNum, enNum, rollText, displayT, createMachine };
+    lineState, penState, hauntState, heroHeading, rollStage, ROLL_N, rollBase, rollCount, EXTRA_POS, zhNum, enNum, rollText, displayT, createMachine };
 });
