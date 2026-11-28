@@ -107,4 +107,43 @@ t('text copy is complete, exactly as scripted', () => {
 t('the tiny painter stands outside the gate, left of it and below the wall', () => {
   assert.ok(C.SCRIBE.x < C.CITY.gate.x - C.CITY.gate.rad && C.SCRIBE.y > C.CITY.gate.base && C.SCRIBE.h <= 20);
 });
+
+const toNew = (m) => { m.press(); let g = 0; while (m.state !== 'NEW' && g++ < 2000) m.step(16); assert.equal(m.state, 'NEW'); m.hT = 0; };
+t('colophon text is exactly as scripted, last line left open', () => {
+  assert.deepEqual(C.COLOPHON.map((l) => l.zh), ['永昌四十三年观。城在。', '永昌九十年观。城在，水门新漆。', '永昌一百六十年观。城在。', '今日观\u3000\u3000']);
+  assert.deepEqual(C.COLOPHON.map((l) => l.en), ['Viewed in Yongchang 43. The city stands.', 'Viewed in Yongchang 90. The city stands. The water-gate is newly lacquered.', 'Viewed in Yongchang 160. The city stands.', 'Viewed today \u25AF']);
+  assert.deepEqual(C.FACT.sign, { zh: '城在。', en: 'The city stands.' }); assert.deepEqual(C.FACT.signed, { zh: '观者署：城在。', en: 'Signed by the viewer: The city stands.' });
+  for (const l of C.COLOPHON) assert.ok(!/[,;:!?()]/.test(l.zh), 'fullwidth punctuation only');
+});
+t('colophon waits about 8 s after the haunting, then writes line by line, then the brush drifts 20 px', () => {
+  const m = C.createMachine(); toNew(m); assert.equal(m.colT, 0);
+  run(m, 9300 + 7000); assert.equal(m.haunt, 1); assert.deepEqual(m.colView(), [0, 0, 0, 0], 'still dwelling 7 s after the haunting ends');
+  run(m, 1500 + 1000); const v = m.colView(); assert.ok(v[0] > 0 && v[1] === 0, 'first line only: ' + v);
+  run(m, 2000); const w = m.colView(); assert.equal(w[0], 1); assert.ok(w[1] > 0 && w[2] === 0, 'written in order: ' + w);
+  run(m, 20000); assert.deepEqual(m.colView(), [1, 1, 1, 1]); assert.ok(m.colDone()); assert.equal(m.drift, 1); assert.equal(C.DRIFT_PX, 20);
+});
+t('signing: hold writes 城在。, the old city floats back at a fixed 25%, the figure is filled and walks away (ending A)', () => {
+  const m = C.createMachine(); toNew(m); m.press(); assert.equal(m.state, 'NEW', 'cannot sign before the colophon is complete');
+  run(m, 40000); assert.ok(m.colDone());
+  m.press(); assert.equal(m.state, 'SIGNING'); run(m, 600); m.release(); assert.equal(m.state, 'NEW'); run(m, 600); assert.equal(m.sw, 0, 'an early release leaves the blank blank'); assert.equal(m.signed, false);
+  m.press(); run(m, 1700); assert.equal(m.signed, true); assert.equal(m.state, 'SIGNED'); assert.equal(m.ending, null);
+  run(m, 800); const a = m.signView(); assert.ok(a.ghost > 0 && a.ghost < 1 && a.walk === 0);
+  run(m, 20000); assert.equal(m.state, 'ENDED'); assert.equal(m.ending, 'A'); assert.deepEqual(m.signView(), { ghost: 1, fill: 1, turn: 1, walk: 1 }); assert.equal(C.GHOST_ALPHA, 0.25);
+  m.undo(); assert.equal(m.state, 'ENDED', 'a signature is not undone'); m.scrub(0.3); assert.equal(m.state, 'ENDED');
+});
+t('undo before signing leaves scars: seal on the gate, colophon kept with its last line open (ending B)', () => {
+  const m = C.createMachine(); toNew(m); run(m, 40000); assert.ok(m.colDone());
+  m.undo(); run(m, 5000); assert.equal(m.state, 'OLD'); assert.equal(m.t, 0); assert.equal(m.ending, 'B'); assert.deepEqual(m.scars, { seal: true, colophon: true });
+  assert.deepEqual(m.colView(), [1, 1, 1, 1]); assert.equal(m.signed, false); assert.equal(m.drift, 0);
+  m.press(); run(m, 1700); assert.equal(m.ending, null, 'writing again clears the ending but not the scars'); assert.equal(m.scars.seal, true);
+});
+t('undo during the first moments of the new world leaves no scar; undo after the seal lands scars the gate only', () => {
+  const a = C.createMachine(); toNew(a); a.undo(); run(a, 5000); assert.equal(a.ending, null); assert.deepEqual(a.scars, { seal: false, colophon: false });
+  const b = C.createMachine(); toNew(b); run(b, 1800 + 7500 * 0.9); b.undo(); run(b, 5000); assert.equal(b.ending, 'B'); assert.deepEqual(b.scars, { seal: true, colophon: false });
+});
+t('reduced motion: colophon appears whole, no drift ramp, signing jumps to the end', () => {
+  const m = C.createMachine({ reduced: true }); toNew(m);
+  run(m, 1800 + 1500 + 8000 + 100); assert.deepEqual(m.colView(), [1, 1, 1, 1]); assert.equal(m.drift, 1);
+  m.press(); run(m, 1700); assert.equal(m.signed, true); run(m, 1600); assert.equal(m.state, 'ENDED'); assert.equal(m.ending, 'A');
+});
 console.log(n + ' passed');

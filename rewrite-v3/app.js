@@ -179,9 +179,11 @@
     UNDOING: { zh: '撤回中：旧城正在回来。', en: 'Undoing: the old city comes back.' },
     NEW: { zh: '苇渡无城。河水照旧流。', en: 'There is no city at Reedford. The river runs where it ran.' },
     HAUNT: { zh: '这里的城门已从史书中划去。有人仍走在那条路上。', en: 'The gate that stood here was struck from the record. Someone still walks its road.' },
+    SIGNING: null, SIGNED: null, ENDED: null, // reuse the existing lines: no new copy beyond the script
     SCRUB: { zh: '介于两幅画之间。', en: 'Between the two paintings.' },
     COMPARE: { zh: '对照中：这是改写之前的城。', en: 'Comparing: this is the city before the rewrite.' },
   };
+  STATUS.SIGNING = STATUS.WRITING; STATUS.SIGNED = STATUS.ENDED = STATUS.HAUNT;
   function setStatus() {
     const s = m.compare ? STATUS.COMPARE : m.state === 'NEW' && m.haunt > 0.95 && C.hauntState(m.haunt).margin ? STATUS.HAUNT : STATUS[m.state];
     $('statusZh').textContent = s.zh; $('statusEn').textContent = s.en;
@@ -200,7 +202,7 @@
   // ---- frame ----
   let lookT = 0, last = performance.now(), clock = 0, dirty = true, lastSig = '', ghostA = 0, bx = 0, by = 0, bang = 40, bz = 0, lastTd = -1, lastHaunt = -1, offs = [0, 0, 0, 0, 0], mistA = [0, 0, 0, 0], hv = C.hauntState(0), hvis = 0;
   const FX = { x: 0, y: 0 };
-  let lastEcho = false;
+  let lastEcho = false, lastStateSeen = '';
   let mistHeld = false; // test hook: pin the mist drift so fingerprints taken at different times compare the paintings, not the mist phase
 
   function frame(now) {
@@ -237,6 +239,13 @@
   }
 
   const FIGURE_PLANE = 3;
+  // fixed ghost strength of the old city after signing; never while C rewinds to the real old city
+  function sealGhost() { return m.signed ? C.GHOST_ALPHA * m.signView().ghost * (1 - C.smooth(m.c)) : 0; }
+  // the seal: the haunting lands it in the new world; after an undo it stays on the old gate (a scar) until the old city is washed again
+  function sealView(td) {
+    const h = hv.seal * hvis, scar = m.scars.seal ? 1 - C.reveal(td, C.arrival(2, SEAL_AT.x, SEAL_AT.y), 0.1) : 0;
+    return scar > h ? { a: scar, k: 1 } : { a: h, k: hv.seal };
+  }
   // the tiny painter belongs to the old city: washed away by the same front, and seen again (head bowed, then raised) while C is held
   function scribeState(td) {
     const alpha = 1 - C.reveal(td, C.arrival(2, C.SCRIBE.x, C.SCRIBE.y), 0.1);
@@ -262,17 +271,21 @@
       }
     }
     // the lone absence and the seal on the wrong place
-    const fa = hv.figure * hvis, pa = hv.path * hvis;
+    const sg = m.signView();
+    const fa = hv.figure * hvis * (1 - C.smooth((sg.walk - 0.7) / 0.3)), pa = hv.path * hvis;
     if (pa > 0.01 || fa > 0.01) sctx.setTransform(cover, 0, 0, cover, offX + offs[FIGURE_PLANE] * cover, offY + offs[FIGURE_PLANE] * 0.4 * cover);
     if (pa > 0.01) P.cutPath(sctx, paper, pa, Math.max(fa, 0.6)); // the old gate's own shapes, cut back to paper along its road
+    // signed: the old city floats back at a fixed ink strength over the new world (not the compare rewind, which would replace the new paint)
+    const ghostAmt = sealGhost();
+    if (ghostAmt > 0.001) { sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.globalAlpha = ghostAmt; drawPlane(planes[2].old, offs[2]); sctx.globalAlpha = 1; }
     if (fa > 0.01) {
       sctx.setTransform(cover, 0, 0, cover, offX + offs[FIGURE_PLANE] * cover, offY + offs[FIGURE_PLANE] * 0.4 * cover); // the dark bank under the figure is painted on plane 3, so the figure rides plane 3
-      const fp = C.figureAt(m.haunt);
-      P.cutFigure(sctx, paper, fp.x, fp.y, HAUNT_FIG.h, hv.heading, fa, 1 - C.smooth(hv.heading / 45));
+      const fp = C.figureAt(m.haunt), heading = hv.heading + (180 - hv.heading) * sg.turn;
+      P.cutFigure(sctx, paper, fp.x + C.WALK.dx * sg.walk, fp.y + C.WALK.dy * sg.walk, HAUNT_FIG.h, heading, fa, (1 - C.smooth(heading / 45)) * (1 - sg.fill), sg.fill);
     }
-    const sa = hv.seal * hvis;
+    const sv = sealView(td), sa = sv.a;
     if (sa > 0.01) {
-      const s = SEAL_AT.s * (1 + 0.45 * (1 - hv.seal));
+      const s = SEAL_AT.s * (1 + 0.45 * (1 - sv.k));
       sctx.setTransform(cover, 0, 0, cover, offX + (offs[2] + SEAL_AT.x) * cover, offY + (offs[2] * 0.4 + SEAL_AT.y) * cover);
       sctx.rotate(-0.15); sctx.globalCompositeOperation = 'multiply'; sctx.globalAlpha = 0.93 * sa; sctx.drawImage(sealImg, -s / 2, -s / 2, s, s);
       sctx.globalCompositeOperation = 'source-over'; sctx.globalAlpha = 1;
@@ -291,6 +304,32 @@
     sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.drawImage(fibre, 0, 0);
   }
 
+  // ---- the colophon: lines get their text when first written, then a left to right mask reveals them ----
+  const colEl = $('colophon'), colLines = C.COLOPHON.map((l, i) => {
+    const el = document.createElement('div'); el.className = 'line'; el.dataset.written = '0'; el.style.setProperty('--a', (0.38 + 0.19 * i).toFixed(2)); el.style.setProperty('--p', '0');
+    const zh = document.createElement('span'); zh.className = 'zh'; zh.lang = 'zh'; const en = document.createElement('span'); en.className = 'en'; el.append(zh, en);
+    colEl.appendChild(el); return el;
+  });
+  let sigEls = null;
+  function syncColophon() {
+    const pr = m.colView();
+    colLines.forEach((el, i) => {
+      if (pr[i] > 0 && el.dataset.written === '0') { el.dataset.written = '1'; el.firstChild.textContent = C.COLOPHON[i].zh; el.lastChild.textContent = C.COLOPHON[i].en; }
+      el.style.setProperty('--p', pr[i].toFixed(3));
+    });
+    colEl.dataset.lines = String(pr.filter((p) => p > 0).length);
+    colEl.dataset.signed = String(m.signed);
+    const last = colLines[colLines.length - 1];
+    if (m.sw > 0 && !sigEls) {
+      sigEls = [document.createElement('span'), document.createElement('span')]; sigEls.forEach((e) => { e.className = 'sig'; });
+      sigEls[0].textContent = C.FACT.sign.zh; sigEls[1].textContent = ' ' + C.FACT.sign.en;
+      last.firstChild.appendChild(sigEls[0]); last.lastChild.appendChild(sigEls[1]);
+    }
+    if (sigEls) sigEls.forEach((e) => e.style.setProperty('--sp', m.sw.toFixed(3)));
+    if (sigEls && m.sw === 0 && !m.signed) { sigEls.forEach((e) => e.remove()); sigEls = null; }
+    if (m.scars.colophon && m.state === 'OLD') colEl.dataset.kept = 'true'; else delete colEl.dataset.kept;
+  }
+
   function domSync(v, now, dt) {
     const struck = v.w * (1 - C.smooth(m.c));
     slip.style.setProperty('--w', struck.toFixed(3));
@@ -300,7 +339,10 @@
     const echo = hv.margin * hvis > 0.5;
     if (echo !== lastEcho) { lastEcho = echo; setStatus(); }
     slip.dataset.echo = dock.dataset.echo = String(echo);
-    const sa = hv.seal * hvis, sEl = $('sealText'), sPx = SEAL_AT.s * (1 + 0.45 * (1 - hv.seal)) * cover / sc;
+    slip.dataset.signed = String(m.signed);
+    if (m.state !== lastStateSeen) { lastStateSeen = m.state; setStatus(); } // the status line follows every state change, e.g. UNDOING to OLD
+    syncColophon();
+    const sv = sealView(v.td), sa = sv.a, sEl = $('sealText'), sPx = SEAL_AT.s * (1 + 0.45 * (1 - sv.k)) * cover / sc;
     sEl.style.opacity = (0.93 * sa).toFixed(3);
     sEl.style.transform = 'translate(' + ((offX + (SEAL_AT.x + offs[2]) * cover) / sc).toFixed(1) + 'px,' + ((offY + (SEAL_AT.y + offs[2] * 0.4) * cover) / sc).toFixed(1) + 'px) translate(-50%,-50%) rotate(-0.15rad) scale(' + (sPx / 64).toFixed(3) + ')';
     const pn = 1 - C.smooth((v.td - C.PLATE_WASH.from) / (C.PLATE_WASH.to - C.PLATE_WASH.from)), gone = pn <= 0.001;
@@ -319,6 +361,12 @@
       const [sx, sy] = toScreen(lastStamp.x, lastStamp.y, offs[lastStamp.p]); tx = sx; ty = sy; ta = 24 + Math.sin(now / 90) * 4;
     } else if (m.state === 'REWRITING' || (m.state === 'NEW' && hv.margin < 0.05)) { // once the margin note appears the brush rests in the corner, off the note
       tx = cr.left + cr.width * 0.4; ty = cr.bottom + 52; ta = 28; }
+    if (m.state === 'SIGNING' || m.signed === false && m.sw > 0) { // the pen is over the blank: it writes into the last line
+      const lr = colLines[colLines.length - 1].getBoundingClientRect(); tx = lr.left + lr.width * 0.5; ty = lr.bottom + 4 - lr.height * 0.12 * (1 - m.sw); ta = 16;
+    } else if (m.drift > 0 && (m.state === 'NEW') && !m.signed) { // the brush edges toward the blank by itself
+      const lr = colLines[colLines.length - 1].getBoundingClientRect(), dx = lr.left + lr.width / 2 - tx, dy = lr.top + lr.height / 2 - ty, dl = Math.hypot(dx, dy) || 1;
+      tx += dx / dl * C.DRIFT_PX * m.drift; ty += dy / dl * C.DRIFT_PX * m.drift;
+    }
     const k = frozen ? 1 : 1 - Math.exp(-dt / 120);
     bx += (tx - bx) * k; by += (ty - by) * k; bang += (ta - bang) * k;
     brush.style.transform = 'translate(' + bx.toFixed(1) + 'px,' + by.toFixed(1) + 'px) rotate(' + bang.toFixed(1) + 'deg) translate(-50%,-100%)';
@@ -338,6 +386,7 @@
   }
   window.__slice = {
     setProgress(v) { m.scrub(v); dirty = true; setStatus(); },
+    advance(ms) { for (let i = 0; i < ms; i += 16) m.step(Math.min(16, ms - i)); dirty = true; setStatus(); }, // run the model faster than real time, for tests and screenshots
     holdMist(b) { mistHeld = !!b; dirty = true; },
     getState() {
       const v = m.view();
@@ -348,6 +397,10 @@
         scribe: Object.assign({ x: C.SCRIBE.x, y: C.SCRIBE.y }, scribeState(v.td)), inscribed, plateWash: 1 - parseFloat($('plate').style.getPropertyValue('--pn') || '1'),
         pathCut: hv.path * hvis, cutShapes: Object.assign({}, P.cutLog), fibre: { seed: 91, dirAt: C.fibreDir(800, 450) },
         foldVisible: foldFlags(),
+        colophon: { lines: m.colView(), written: colLines.map((e) => e.firstChild.textContent), done: m.colDone(), drift: m.drift, driftPx: C.DRIFT_PX * m.drift, lastLine: colLines[colLines.length - 1].firstChild.textContent },
+        sign: { sw: m.sw, signed: m.signed, ending: m.ending, scars: Object.assign({}, m.scars), view: m.signView(), ghostAlpha: sealGhost(), slipText: slip.dataset.signed === 'true' ? $('zhSigned').textContent : null },
+        figureAlpha: hv.figure * hvis * (1 - C.smooth((m.signView().walk - 0.7) / 0.3)),
+        sealOnGate: sealView(v.td).a, sealText: $('sealText').firstChild.textContent,
         brush: { x: bx, y: by }, strikeDrawn, strikeTotal: strikeStamps.length,
       };
     },

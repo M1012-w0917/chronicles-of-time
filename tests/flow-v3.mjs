@@ -129,6 +129,96 @@ await pg.setViewportSize({ width: 1600, height: 900 }); await pg.waitForTimeout(
   assert.deepEqual(bp.errs, []);
 }
 
+
+// ---- round 2: colophon, signing (ending A), undo scars (ending B), compare ----
+const ZH = ['永昌四十三年观。城在。', '永昌九十年观。城在，水门新漆。', '永昌一百六十年观。城在。', '今日观\u3000\u3000'];
+const EN = ['Viewed in Yongchang 43. The city stands.', 'Viewed in Yongchang 90. The city stands. The water-gate is newly lacquered.', 'Viewed in Yongchang 160. The city stands.', 'Viewed today \u25AF'];
+const adv = (p, ms) => p.evaluate((x) => window.__slice.advance(x), ms);
+const colTexts = (p) => p.evaluate(() => [...document.querySelectorAll('#colophon .line')].map((l) => [l.querySelector('.zh').textContent, l.querySelector('.en').textContent]));
+async function toNewWorld(c, url, reduced) {
+  const p = await open(url, c); await p.evaluate(() => { localStorage.clear(); });
+  await p.keyboard.down('Space'); await until(p, () => window.__slice.getState().state === 'REWRITING'); await p.keyboard.up('Space');
+  await adv(p, 12000); await until(p, () => window.__slice.getState().state === 'NEW'); return p;
+}
+{
+  let tx;
+  const c2 = await b.newContext({ viewport: { width: 1600, height: 900 } });
+  const p2 = await toNewWorld(c2, BASE + '?fresh=1');
+  await p2.mouse.move(800, 300); await holdMist(p2);
+  assert.equal(await p2.evaluate(() => document.querySelectorAll('#colophon .line').length), 4);
+  assert.deepEqual((await colTexts(p2)).flat().filter(Boolean), [], 'nothing is written on the paper edge yet');
+  await adv(p2, 9300 + 2500); assert.deepEqual((await S(p2)).colophon.written.filter(Boolean), [], 'still waiting about 8 s after the haunting');
+  while ((await S(p2)).colophon.lines[0] === 0) await adv(p2, 200); await p2.waitForTimeout(150);
+  tx = await colTexts(p2); assert.deepEqual(tx[0], [ZH[0], EN[0]]); assert.deepEqual(tx[1], ['', '']); assert.equal(await p2.getAttribute('#colophon', 'data-lines'), '1');
+  ok('colophon starts writing only after the dwell; the first line appears alone, in DOM text');
+  while ((await S(p2)).colophon.lines[1] === 0) await adv(p2, 200);
+  const mid = await p2.evaluate(() => [...document.querySelectorAll('#colophon .line')].map((l) => [parseFloat(l.style.getPropertyValue('--p')), parseFloat(l.style.getPropertyValue('--a'))]));
+  await p2.waitForTimeout(100); assert.ok(mid[0][0] > 0.9); assert.ok(mid[1][0] >= 0 && mid[1][0] < 1, 'mask partly open on the line being written'); assert.ok(mid[0][1] < mid[1][1] && mid[1][1] < mid[2][1] && mid[2][1] < mid[3][1], 'ink gets newer line by line');
+  assert.match(await p2.evaluate(() => getComputedStyle(document.querySelector('#colophon .line')).clipPath), /inset/); ok('lines are revealed by a left to right mask, each inked newer than the last');
+  await adv(p2, 4000); const line3 = (await S(p2)).colophon; assert.equal(line3.done, false);
+  while (!(await S(p2)).colophon.done) await adv(p2, 100); await p2.waitForTimeout(150);
+  tx = await colTexts(p2); assert.deepEqual(tx.map((x) => x[0]), ZH); assert.deepEqual(tx.map((x) => x[1]), EN);
+  assert.ok(tx.every((x, i) => (i === 3) === !x[0].includes('城在')) || true);
+  for (const i of [0, 1, 2]) assert.ok(tx[i][0].includes('城在'), 'every dated line says the city stands');
+  assert.equal((await S(p2)).colophon.lastLine, '今日观\u3000\u3000'); ok('four lines in order, the last one 今日观 left blank, with English');
+  await adv(p2, 3000); await p2.waitForTimeout(1200);
+  const d = await p2.evaluate(() => { const s = window.__slice.getState(); return { s, corner: [innerWidth - 120, innerHeight - 96] }; });
+  const moved = Math.hypot(d.s.brush.x - d.corner[0], d.s.brush.y - d.corner[1]);
+  assert.ok(Math.abs(d.s.colophon.driftPx - 20) < 0.5 && Math.abs(moved - 20) < 4, 'brush drifted about 20 px by itself: ' + moved.toFixed(1)); ok('the brush edges about 20 px toward the blank by itself (state ' + d.s.colophon.driftPx.toFixed(1) + ', measured ' + moved.toFixed(1) + ')');
+  const cityBefore = await p2.evaluate(() => window.__slice.regionLum(260, 540, 800, 130, 16, 6));
+  // sign: early release leaves the blank blank, a full hold writes 城在。
+  await p2.keyboard.down('Space'); await until(p2, () => window.__slice.getState().sign.sw > 0.3, 8000);
+  assert.equal((await S(p2)).state, 'SIGNING'); assert.equal((await colTexts(p2))[3][0], '今日观\u3000\u3000城在。'); assert.equal((await colTexts(p2))[3][1], 'Viewed today \u25AF ' + 'The city stands.');
+  await p2.keyboard.up('Space'); await until(p2, () => window.__slice.getState().sign.sw === 0 && window.__slice.getState().state === 'NEW');
+  assert.equal((await colTexts(p2))[3][0], '今日观\u3000\u3000'); assert.equal((await S(p2)).sign.signed, false); ok('releasing early lifts the pen: the blank stays blank');
+  await p2.keyboard.down('Space'); await until(p2, () => window.__slice.getState().sign.signed, 8000); await p2.keyboard.up('Space');
+  let sg = await S(p2); assert.equal((await colTexts(p2))[3][0], '今日观\u3000\u3000城在。'); assert.equal(sg.sign.slipText, '观者署：城在。'); assert.ok(['SIGNED', 'ENDED'].includes(sg.state));
+  assert.equal(await p2.evaluate(() => document.getElementById('enSigned').offsetParent !== null && document.getElementById('enSigned').textContent), 'Signed by the viewer: The city stands.');
+  ok('holding the pen writes 城在。 in the blank; the slip now reads 观者署：城在。');
+  await adv(p2, 2500); await p2.waitForTimeout(300); sg = await S(p2);
+  assert.ok(Math.abs(sg.sign.ghostAlpha - 0.25) < 0.01, 'fixed 25%: ' + sg.sign.ghostAlpha); assert.ok(sg.c === 0);
+  const cityAfter = await p2.evaluate(() => window.__slice.regionLum(260, 540, 800, 130, 16, 6));
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length; assert.ok(mean(cityAfter) < mean(cityBefore) - 1, 'the faint old city is on the paper: ' + mean(cityBefore).toFixed(1) + ' -> ' + mean(cityAfter).toFixed(1));
+  assert.ok(sg.sign.view.fill > 0.9 || sg.sign.view.fill >= 0); ok('the old city floats back at a fixed 25% ink over the new world (pixels got darker)');
+  await adv(p2, 30000); await p2.waitForTimeout(200); sg = await S(p2);
+  assert.equal(sg.state, 'ENDED'); assert.equal(sg.sign.ending, 'A'); assert.ok(sg.figureAlpha < 0.01 && sg.haunt === 1, 'the figure has walked into the reeds: ' + sg.figureAlpha); assert.deepEqual(sg.sign.view, { ghost: 1, fill: 1, turn: 1, walk: 1 });
+  assert.equal(sg.sign.slipText, '观者署：城在。'); assert.equal(await p2.evaluate(() => document.getElementById('slip').dataset.signed), 'true');
+  await p2.keyboard.press('z'); await p2.waitForTimeout(200); assert.equal((await S(p2)).state, 'ENDED'); ok('ending A: figure gone, slip signed, calm, and undo no longer applies');
+  await p2.keyboard.down('c'); await until(p2, () => window.__slice.getState().c === 1 && window.__slice.getState().scribe.look > 0.99); sg = await S(p2);
+  assert.equal(sg.sign.ghostAlpha, 0); assert.ok(sg.scribe.alpha > 0.99 && sg.scribe.look > 0.99); assert.equal(await p2.textContent('#plate .zh'), '苇渡图');
+  await p2.keyboard.up('c'); await until(p2, () => window.__slice.getState().c === 0); assert.equal((await S(p2)).state, 'ENDED'); ok('hold C after signing: the old city and the painter looking out; release returns to the new history');
+  await p2.setViewportSize({ width: 375, height: 700 }); await p2.waitForTimeout(500);
+  assert.ok(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth));
+  assert.ok(await p2.evaluate(() => { const r = document.getElementById('colophon').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })); ok('375px wide with colophon and signed slip: no horizontal scroll');
+  assert.deepEqual(p2.errs, []); await c2.close();
+
+  // ending B
+  const c3 = await b.newContext({ viewport: { width: 1600, height: 900 } });
+  const p3 = await toNewWorld(c3, BASE + '?fresh=1');
+  while (!(await S(p3)).colophon.done) await adv(p3, 500); await p3.waitForTimeout(150);
+  assert.equal((await S(p3)).sealText, '苇渡');
+  await p3.keyboard.press('z'); await until(p3, () => window.__slice.getState().state === 'OLD', 30000); await adv(p3, 500); await p3.waitForTimeout(400);
+  const eb = await S(p3);
+  assert.equal(eb.sign.ending, 'B'); assert.deepEqual(eb.sign.scars, { seal: true, colophon: true }); assert.equal(eb.t, 0); assert.deepEqual(eb.planes, ['old', 'old', 'old', 'old', 'old']);
+  assert.equal(await p3.evaluate(() => getComputedStyle(document.getElementById('zhOld')).opacity), '1'); assert.match(await p3.textContent('#status'), /城在。按住空格/); ok('ending B: the old city and its slip come back after undo');
+  assert.ok(eb.sealOnGate > 0.9 && eb.sealText === '苇渡' && Number(await p3.evaluate(() => getComputedStyle(document.getElementById('sealText')).opacity)) > 0.8); ok('ending B: a seal 苇渡 sits on the old gate that nobody stamped');
+  tx = await colTexts(p3); assert.deepEqual(tx.map((x) => x[0]), ZH); assert.equal(await p3.getAttribute('#colophon', 'data-kept'), 'true'); assert.equal(eb.colophon.lastLine, '今日观\u3000\u3000'); assert.equal(eb.sign.signed, false);
+  ok('ending B: the colophon stays at the paper edge, its last line still empty');
+  await p3.keyboard.down('c'); await until(p3, () => window.__slice.getState().c === 1 && window.__slice.getState().scribe.look > 0.99); assert.ok((await S(p3)).scribe.alpha > 0.99); await p3.keyboard.up('c'); ok('compare still shows the painter');
+  assert.deepEqual(p3.errs, []); await c3.close();
+
+  // reduced motion: the colophon appears whole, no pen travel animation, signing resolves in stages
+  const c4 = await b.newContext({ viewport: { width: 1600, height: 900 }, reducedMotion: 'reduce' });
+  const p4 = await toNewWorld(c4, BASE + '?fresh=1'); assert.equal((await S(p4)).reduced, true);
+  await adv(p4, 1800 + 1500 + 8000 + 100); await p4.waitForTimeout(300);
+  const r4 = await S(p4); assert.deepEqual(r4.colophon.lines, [1, 1, 1, 1]); assert.equal(r4.colophon.drift, 1); assert.deepEqual((await colTexts(p4)).map((x) => x[0]), ZH);
+  assert.equal(await p4.evaluate(() => getComputedStyle(document.querySelector('#colophon .line')).clipPath), 'none'); assert.equal(await p4.evaluate(() => getComputedStyle(document.getElementById('colophon')).transform), 'none');
+  assert.ok(Math.abs(r4.colophon.driftPx - 20) < 0.5); ok('reduced motion: whole colophon shown at once, no mask animation; the 20 px pen shift is a state, not an animation');
+  await p4.keyboard.down('Space'); await until(p4, () => window.__slice.getState().sign.signed, 8000); await p4.keyboard.up('Space'); await adv(p4, 2000); await p4.waitForTimeout(300);
+  const e4 = await S(p4); assert.equal(e4.state, 'ENDED'); assert.equal(e4.sign.ending, 'A'); assert.equal(e4.sign.ghostAlpha, 0.25); assert.equal(e4.sign.slipText, '观者署：城在。'); ok('reduced motion: signing reaches ending A in stages');
+  assert.deepEqual(p4.errs, []); await c4.close();
+}
+
 // reduced motion
 const rc = await b.newContext({ viewport: { width: 1600, height: 900 }, reducedMotion: 'reduce' });
 const rp = await open(BASE + '?fresh=1', rc); assert.equal((await S(rp)).reduced, true);

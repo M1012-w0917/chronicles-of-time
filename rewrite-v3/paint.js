@@ -263,7 +263,7 @@
 
   // ---- the lone figure: not painted at all, but left blank. Drawn by cutting the painting back to paper. ----
   // Called with the scene transform already set to world space; paper is the paper canvas (device space).
-  function cutFigure(ctx, paper, x, y, h, headingDeg, alpha, eyes) {
+  function cutFigure(ctx, paper, x, y, h, headingDeg, alpha, eyes, fill) {
     const rad = headingDeg * Math.PI / 180, cs = Math.cos(rad);
     const sx = (cs < 0 ? -1 : 1) * Math.max(0.2, Math.abs(cs));
     const back = headingDeg > 100;
@@ -282,6 +282,7 @@
     const T = ctx.getTransform();
     ctx.save(); ctx.clip('nonzero'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.drawImage(paper, 0, 0); ctx.restore();
     ctx.setTransform(T);
+    if (fill > 0.01) { ctx.fillStyle = 'rgba(' + INK + ',' + (0.9 * fill * alpha) + ')'; ctx.fill('nonzero'); } // after signing, ink fills the blank
     ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(' + INK + ',' + (0.22 * alpha) + ')'; ctx.stroke();
     if (eyes > 0.02) { // facing the viewer: two small dark slits appear in the blank hat shadow
       ctx.fillStyle = 'rgba(' + INK + ',' + (0.85 * eyes) + ')';

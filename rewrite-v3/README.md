@@ -72,6 +72,16 @@ Unverified / limits
 * The screenshot and video encoder is the ffmpeg bundled with Playwright (VP8 only). Video quality was judged from extracted frames, not in other players.
 * Asset sources: all procedural. No images, fonts or network resources; only the mulberry32 RNG idea is shared with other candidates.
 
+## Round 2: colophon, signing, two endings
+
+* Act 5 colophon: about 8 s after the haunting, the right paper edge writes four DOM-text lines with a left to right mask, each inked newer (永昌四十三年观 / 九十年观 / 一百六十年观, each with 城在, then 今日观 left blank). The brush edges about 20 px toward the blank (`getState().colophon.driftPx`). Reduced motion shows the whole column at once with no mask, the 20 px shift stays as a state value.
+* Act 6 signing: hold Space over the blank to write 城在。 The old city floats back at a fixed 25% ink, the figure fills with ink, turns and walks into the reeds. Ending A: slip reads 观者署：城在。 / Signed by the viewer: The city stands., and undo no longer applies.
+* Ending B: Z before signing returns the old city, but a seal 苇渡 stays on the gate and the colophon stays with its last line empty (`getState().sign.scars`, `sign.ending`).
+* Compare risk, resolved: the compare layer rewinds progress, so it replaces the new paint and cannot be pinned at 25%. The ghost city is the old city plane drawn at globalAlpha 0.25 over the new world instead.
+* Evidence: `docs/screenshots/v3f-*.jpg` (08 colophon writing, 09 blank last line, 10 signing, 11 ghost city, 12 figure walking, 13 ending A, 14 ending B), logs `docs/test-logs/*-round6.log`. No video was recorded this round: the sandbox has no CJK fonts, so Chinese is blank in every frame. Chinese text is asserted as DOM text only and was not seen rendered.
+* Tests: run-v3 33 pass, flow-v3 48 checks pass. `window.__slice.advance(ms)` fast forwards the model.
+* Spec: `.kiro/spec.md`. License: MIT, see `/LICENSE`.
+
 ## Art source
 
 All procedural. No images, fonts or network. Only the idea of a small seeded RNG (mulberry32) is shared with other candidates; no code was copied from `rewrite/` (V1).

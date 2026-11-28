@@ -14,9 +14,20 @@
     plate: { old: { zh: '苇渡图', en: 'Reedford Scroll' }, neu: { zh: '\u3000\u3000图', en: '\u25AF Scroll' } }, // the name is washed off the title plate; blanks stay
     seal: { zh: '苇渡', en: 'Reedford' },
     inscription: { zh: '既已写下，便将如此。', en: 'So it is written, so it shall be.' }, // shown once, the moment the pen goes down
+    sign: { zh: '城在。', en: 'The city stands.' }, // what the viewer writes in the blank
+    signed: { zh: '观者署：城在。', en: 'Signed by the viewer: The city stands.' }, // the slip after signing
   };
+  // The colophon (题跋) that writes itself down the paper edge, each line inked newer than the last. The last line is left open.
+  const COLOPHON = [
+    { zh: '永昌四十三年观。城在。', en: 'Viewed in Yongchang 43. The city stands.' },
+    { zh: '永昌九十年观。城在，水门新漆。', en: 'Viewed in Yongchang 90. The city stands. The water-gate is newly lacquered.' },
+    { zh: '永昌一百六十年观。城在。', en: 'Viewed in Yongchang 160. The city stands.' },
+    { zh: '今日观\u3000\u3000', en: 'Viewed today \u25AF' },
+  ];
   const PLATE_WASH = { from: 0.55, to: 0.95 }; // progress range over which the city's name fades off the plate
-  const TIMING = { holdMs: 1500, cancelMs: 450, rewriteMs: 9500, undoMs: 4200, compareMs: 450, hauntDelayMs: 1800, hauntMs: 7500, reducedStageMs: 1500 };
+  const TIMING = { holdMs: 1500, cancelMs: 450, rewriteMs: 9500, undoMs: 4200, compareMs: 450, hauntDelayMs: 1800, hauntMs: 7500, reducedStageMs: 1500, colDwellMs: 8000, colLineMs: 2200, driftMs: 1200, ghostMs: 1800, signWalkAt: 3400, signWalkMs: 4600 };
+  const DRIFT_PX = 20; // the brush edges this far toward the blank by itself
+  const GHOST_ALPHA = 0.25; // the old city floats back at this fixed ink strength
   // The painting lives in a 1600x900 world. Planes are drawn on a slightly larger sheet so parallax never shows an edge.
   const WORLD = { w: 1600, h: 900, pen: { x: 1330, y: 215 }, sheet: { x: -80, y: -50, w: 1760, h: 1000 } };
   const PLANES = 5; // 0 far mountains, 1 mid mountains, 2 walled city, 3 river and bank, 4 foreground
@@ -244,15 +255,29 @@
 
   // ---- the rewrite state machine ----
   function createMachine(opt) {
-    const m = { state: 'OLD', settled: 'old', w: 0, t: 0, c: 0, haunt: 0, hT: 0, tm: 0, compare: false, reduced: !!(opt && opt.reduced) };
+    const m = { state: 'OLD', settled: 'old', w: 0, t: 0, c: 0, haunt: 0, hT: 0, tm: 0, compare: false, reduced: !!(opt && opt.reduced),
+      colT: 0, driftT: 0, drift: 0, sw: 0, signed: false, sgT: 0, ending: null, scars: { seal: false, colophon: false } };
     const T = TIMING, S = T.reducedStageMs;
-    m.press = function () { if (m.state === 'OLD' && !m.compare) { m.state = 'WRITING'; } };
-    m.release = function () { if (m.state === 'WRITING') m.state = 'OLD'; }; // too early: the hand lifts, w decays
+    const COL_TOTAL = COLOPHON.length * T.colLineMs;
+    m.colDone = function () { return m.colT >= COL_TOTAL; };
+    m.press = function () {
+      if (m.state === 'OLD' && !m.compare) { m.state = 'WRITING'; }
+      else if (m.state === 'NEW' && !m.compare && m.colDone() && !m.signed) m.state = 'SIGNING'; // hold the pen over the blank
+    };
+    m.release = function () { if (m.state === 'WRITING') m.state = 'OLD'; else if (m.state === 'SIGNING') m.state = 'NEW'; }; // too early: the hand lifts, w or sw decays
     m.undo = function () {
-      if (m.state === 'NEW' || m.state === 'SCRUB' || (m.state === 'REWRITING' && m.t > 0)) { m.state = 'UNDOING'; m.tm = 0; m.hT = 0; m.haunt = 0; }
+      if (m.state === 'NEW' || m.state === 'SIGNING' || m.state === 'SCRUB' || (m.state === 'REWRITING' && m.t > 0)) {
+        // undo is not free: whatever the new world already put on the page stays behind in the old one
+        if (m.state === 'NEW' || m.state === 'SIGNING') {
+          if (hauntState(m.haunt).seal > 0) m.scars.seal = true;
+          if (m.colT > 0) { m.scars.colophon = true; m.colT = COL_TOTAL; }
+        }
+        m.state = 'UNDOING'; m.tm = 0; m.hT = 0; m.haunt = 0; m.sw = 0; m.driftT = 0; m.drift = 0;
+      }
     };
     m.setCompare = function (b) { m.compare = !!b; };
     m.scrub = function (v) {
+      if (m.signed) return; // a signature cannot be scrubbed away
       v = clamp(v); m.t = v; m.tm = 0;
       if (v >= 1) { m.state = 'NEW'; m.settled = 'new'; m.w = 1; } else if (v <= 0) { m.state = 'OLD'; m.settled = 'old'; m.w = 0; m.hT = 0; m.haunt = 0; } else { m.state = 'SCRUB'; m.w = 1; m.hT = 0; m.haunt = 0; }
     };
@@ -262,7 +287,7 @@
       if (m.reduced) m.c = tgt; else m.c = tgt > m.c ? Math.min(tgt, m.c + dt / T.compareMs) : Math.max(tgt, m.c - dt / T.compareMs); // settle on the target, never step past it
       switch (m.state) {
         case 'OLD': if (m.w > 0) m.w = Math.max(0, m.w - dt / T.cancelMs); break;
-        case 'WRITING': m.w += dt / T.holdMs; if (m.w >= 1) { m.w = 1; m.state = 'REWRITING'; m.tm = 0; } break;
+        case 'WRITING': m.w += dt / T.holdMs; if (m.w >= 1) { m.w = 1; m.state = 'REWRITING'; m.tm = 0; m.ending = null; } break;
         case 'REWRITING':
           m.tm += dt;
           if (m.reduced) { m.t = m.tm < S ? 0.5 : 1; if (m.tm >= S) { m.t = 1; m.state = 'NEW'; m.settled = 'new'; m.hT = 0; } }
@@ -272,17 +297,36 @@
           m.tm += dt;
           if (m.reduced) m.t = m.tm < S ? 0.5 : 0; else m.t = Math.max(0, m.t - dt / T.undoMs);
           m.w = Math.min(1, m.t * 5);
-          if (m.t <= 0) { m.t = 0; m.w = 0; m.state = 'OLD'; m.settled = 'old'; }
+          if (m.t <= 0) { m.t = 0; m.w = 0; m.state = 'OLD'; m.settled = 'old'; if (m.scars.seal || m.scars.colophon) m.ending = 'B'; }
           break;
-        case 'NEW': {
+        case 'NEW': case 'SIGNING': {
           m.hT += dt;
           const x = m.hT - T.hauntDelayMs;
           m.haunt = m.reduced ? (x < 0 ? 0 : x < S ? 0.5 : 1) : smooth(x / T.hauntMs);
+          const start = T.hauntDelayMs + (m.reduced ? S : T.hauntMs) + T.colDwellMs; // about 8 s after the haunting has finished
+          if (m.hT >= start) m.colT = m.reduced ? COL_TOTAL : Math.max(m.colT, Math.min(COL_TOTAL, m.hT - start));
+          if (m.colDone()) m.driftT += dt;
+          m.drift = m.colDone() ? (m.reduced ? 1 : smooth(m.driftT / T.driftMs)) : 0;
+          if (m.state === 'SIGNING') { m.sw += dt / T.holdMs; if (m.sw >= 1) { m.sw = 1; m.signed = true; m.state = 'SIGNED'; m.sgT = 0; } }
+          else if (m.sw > 0) m.sw = Math.max(0, m.sw - dt / T.cancelMs);
           break;
         }
+        case 'SIGNED':
+          m.sgT += dt;
+          if (m.sgT >= (m.reduced ? S : T.signWalkAt + T.signWalkMs)) { m.state = 'ENDED'; m.ending = 'A'; m.sgT = m.reduced ? S : T.signWalkAt + T.signWalkMs; }
+          break;
         default: break;
       }
     };
+    // the signing aftermath as functions of time since the signature: ghost city, ink filling the figure, turning, walking into the reeds
+    m.signView = function () {
+      if (!m.signed) return { ghost: 0, fill: 0, turn: 0, walk: 0 };
+      const g = m.sgT;
+      if (m.reduced) return { ghost: 1, fill: 1, turn: 1, walk: m.state === 'ENDED' ? 1 : 0 };
+      return { ghost: smooth(g / T.ghostMs), fill: smooth((g - 400) / 2000), turn: smooth((g - 2400) / 1000), walk: smooth((g - T.signWalkAt) / T.signWalkMs) };
+    };
+    // each colophon line: 0..1 of its left-to-right reveal
+    m.colView = function () { return COLOPHON.map((_, i) => clamp((m.colT - i * T.colLineMs) / T.colLineMs)); };
     m.view = function () { return { td: m.t * (1 - smooth(m.c)), haunt: m.haunt, w: m.w, c: m.c }; };
     return m;
   }
@@ -290,6 +334,7 @@
   // The haunting is a function of one number, so it can be tested and screenshotted: h 0..1.
   // The old city's gate (paint.js paintCity: gate arch base at 580,656) is what the rewrite removes. The figure stands there and walks a short way along the old street.
   const VANISHED = { x: 580, y: 656, reach: 36 };
+  const WALK = { dx: 150, dy: 80 }; // the figure walks this far (down the bank into the reeds) after signing
   // Geometry of the old city that paint.js uses twice: to paint it (paintCity) and to cut its shapes back to paper along the road (cutPath).
   const CITY = {
     gate: { x: 580, base: 656, rad: 30, body: { x: 510, y: 548, w: 140, h: 108 }, roofs: [{ y: 552, hw: 105, h: 52 }, { y: 492, hw: 70, h: 44 }] },
@@ -310,5 +355,5 @@
     };
   }
 
-  return { FACT, TIMING, WORLD, PLANES, PLANE_DELAY, PARALLAX, NEW_LAG, clamp, smooth, lerp, rng, noise2, fbm, arrival, reveal, smoothPath, stroke, ridge, ridgeY, washBody, mountainStamps, newStamps, createMachine, hauntState, VANISHED, CITY, PLATE_WASH, SCRIBE, figureAt, fibreDir, fibrePath, seep, SEEP_AMP };
+  return { FACT, TIMING, WORLD, PLANES, PLANE_DELAY, PARALLAX, NEW_LAG, clamp, smooth, lerp, rng, noise2, fbm, arrival, reveal, smoothPath, stroke, ridge, ridgeY, washBody, mountainStamps, newStamps, createMachine, hauntState, COLOPHON, DRIFT_PX, GHOST_ALPHA, WALK, VANISHED, CITY, PLATE_WASH, SCRIBE, figureAt, fibreDir, fibrePath, seep, SEEP_AMP };
 });

@@ -82,6 +82,19 @@ canvas#ghost.on { opacity: var(--ga, 1); }
 #enNote { opacity: 0; transition: opacity 1.8s; }
 #slip[data-echo="true"] #enNote { opacity: .75; }
 
+#slip .zh #zhSigned, #slip .en #enSigned { display: none; }
+#slip[data-signed="true"] .zh span:not(#zhSigned), #slip[data-signed="true"] .en p:not(#enSigned) { display: none; }
+#slip[data-signed="true"] .zh #zhSigned, #slip[data-signed="true"] .en #enSigned { display: block; }
+
+/* the colophon (题跋): written on the right paper edge, a column per viewing. Each line is revealed left to right by a mask; inks get newer down the column. */
+#colophon { position: fixed; right: 6px; top: 150px; z-index: 4; display: flex; flex-direction: row-reverse; gap: 6px; max-height: calc(100vh - 260px); pointer-events: none; }
+#colophon .line { display: flex; gap: 2px; max-height: inherit; clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0); color: rgba(34,31,28, var(--a, .5)); }
+#colophon .line .zh { writing-mode: vertical-rl; font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", serif; font-size: 14px; line-height: 1.2; letter-spacing: .06em; white-space: pre; }
+#colophon .line .en { writing-mode: vertical-rl; font: italic 9px/1.2 Georgia, serif; max-height: 60vh; }
+#colophon .line .sig { display: inline-block; clip-path: inset(0 calc((1 - var(--sp, 0)) * 100%) 0 0); color: rgba(34,31,28,.95); }
+#colophon .line .sig:empty { display: none; }
+@media (max-width: 900px) { #colophon { right: 2px; gap: 3px; } #colophon .line .zh { font-size: 12px; } #colophon .line .en { font-size: 8px; max-height: 50vh; } }
+
 /* the brush: a real object that moves, painted from the same elements as nothing else on the page */
 #brush { position: fixed; left: 0; top: 0; width: 16px; height: 270px; z-index: 4; pointer-events: none; transform-origin: 0 0; will-change: transform; filter: drop-shadow(3px 5px 4px rgba(30,20,10,.35)); }
 #brush i { position: absolute; left: 50%; transform: translateX(-50%); display: block; }
@@ -101,4 +114,4 @@ canvas#ghost.on { opacity: var(--ga, 1); }
 #dock[data-echo="true"] #status { opacity: 1; font-weight: 600; color: #7a1d14; }
 
 @media (max-width: 900px) { :root { --fl: 50px; --fr: 52px; --fb: 70px; } #status { display: none; } #dock { flex-wrap: wrap; justify-content: center; width: 92vw; } #slip .en { font-size: 11px; } #inscription .zh { font-size: 21px; letter-spacing: .12em; } #inscription .en { font-size: 13px; } }
-@media (prefers-reduced-motion: reduce) { #zhNote, #enNote, #inscription { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #zhNote, #enNote, #inscription { transition: none; } #colophon .line { clip-path: none; } }

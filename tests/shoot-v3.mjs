@@ -1,6 +1,6 @@
-// V3 round 5 screenshots at 1920x1080 (one viewport for every frame). Server on :8000 first.
-// Writes docs/screenshots/v3e-01-before .. v3e-07-undo (real keyboard session), v3e-before-after (same composition, old | new),
-// v3e-old-vs-new-first / -end (previous round recording frame | this round). Older v3-* and v3d-* images are kept untouched.
+// V3 round 6 (Reedford Scroll round 2) screenshots at 1920x1080 (one viewport for every frame). Server on :8000 first.
+// Writes docs/screenshots/v3f-01-before .. v3f-07-undo (real keyboard session), v3f-before-after (same composition, old | new),
+// v3f-old-vs-new-first / -end (previous round recording frame | this round). Older v3-* and v3d-* images are kept untouched.
 import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import { readFileSync, writeFileSync } from 'node:fs';
 const root = execSync('npm root -g').toString().trim(); const require = createRequire(root + '/');
 const { chromium } = require(root + '/@playwright/mcp/node_modules/playwright-core');
@@ -26,24 +26,38 @@ const join = async (files, out, w, h) => { // side by side, each scaled to w x h
 // same composition, no pointer: parallax at rest
 await pg.goto(BASE + '?t=0'); await pg.waitForTimeout(1800); await pg.screenshot({ path: 'docs/screenshots/.tmp-old.jpg', ...OPT });
 await pg.goto(BASE + '?state=new'); await pg.waitForTimeout(1800); await pg.screenshot({ path: 'docs/screenshots/.tmp-new.jpg', ...OPT });
-await join(['docs/screenshots/.tmp-old.jpg', 'docs/screenshots/.tmp-new.jpg'], 'docs/screenshots/v3e-before-after.jpg', 1920, 1080);
+await join(['docs/screenshots/.tmp-old.jpg', 'docs/screenshots/.tmp-new.jpg'], 'docs/screenshots/v3f-before-after.jpg', 1920, 1080);
 
 // real session, keyboard only, fresh storage
 await pg.goto(BASE + '?fresh=1'); await pg.evaluate(() => localStorage.clear()); await pg.reload();
 await pg.waitForFunction(() => window.__slice && window.__slice.getState().totalStamps > 0); await pg.waitForTimeout(1800);
-await shot('v3e-01-before');
-await pg.keyboard.down('Space'); await pg.waitForTimeout(900); await shot('v3e-02-pen-down');
+await shot('v3f-01-before');
+await pg.keyboard.down('Space'); await pg.waitForTimeout(900); await shot('v3f-02-pen-down');
 await pg.keyboard.up('Space'); await pg.waitForTimeout(500);
 await pg.keyboard.down('Space'); await until(() => window.__slice.getState().state === 'REWRITING'); await pg.keyboard.up('Space');
-await until(() => window.__slice.getState().t > 0.42); await shot('v3e-03-rebuild');
-await until(() => window.__slice.getState().state === 'NEW'); await pg.mouse.move(960, 540); await pg.waitForTimeout(2500); await shot('v3e-04-new-dwell');
-await until(() => window.__slice.getState().haunt > 0.97); await pg.mouse.move(960, 300); await pg.waitForTimeout(1400); await shot('v3e-05-haunt'); // pointer and brush kept clear of the margin note
-await pg.keyboard.down('c'); await until(() => window.__slice.getState().c === 1); await pg.waitForTimeout(500); await shot('v3e-06-compare'); await pg.keyboard.up('c');
+await until(() => window.__slice.getState().t > 0.42); await shot('v3f-03-rebuild');
+await until(() => window.__slice.getState().state === 'NEW'); await pg.mouse.move(960, 540); await pg.waitForTimeout(2500); await shot('v3f-04-new-dwell');
+await until(() => window.__slice.getState().haunt > 0.97); await pg.mouse.move(960, 300); await pg.waitForTimeout(1400); await shot('v3f-05-haunt'); // pointer and brush kept clear of the margin note
+await pg.keyboard.down('c'); await until(() => window.__slice.getState().c === 1); await pg.waitForTimeout(500); await shot('v3f-06-compare'); await pg.keyboard.up('c');
 await until(() => window.__slice.getState().c === 0);
-await pg.keyboard.press('z'); await until(() => window.__slice.getState().state === 'OLD'); await pg.waitForTimeout(800); await shot('v3e-07-undo');
+await pg.keyboard.press('z'); await until(() => window.__slice.getState().state === 'OLD'); await pg.waitForTimeout(800); await shot('v3f-07-undo');
 
 // old recording frame | this round, first screen and ending
-await join(['docs/screenshots/old-v3-deep-first.jpg', 'docs/screenshots/v3e-01-before.jpg'], 'docs/screenshots/v3e-old-vs-new-first.jpg', 1280, 720);
-await join(['docs/screenshots/old-v3-deep-end.jpg', 'docs/screenshots/v3e-05-haunt.jpg'], 'docs/screenshots/v3e-old-vs-new-end.jpg', 1280, 720);
+await join(['docs/screenshots/old-v3-deep-first.jpg', 'docs/screenshots/v3f-01-before.jpg'], 'docs/screenshots/v3f-old-vs-new-first.jpg', 1280, 720);
+await join(['docs/screenshots/old-v3-deep-end.jpg', 'docs/screenshots/v3f-05-haunt.jpg'], 'docs/screenshots/v3f-old-vs-new-end.jpg', 1280, 720);
+// round 2: colophon, signing, ending A, ending B (model fast-forwarded with __slice.advance, real keyboard for pen and undo)
+const fresh = async () => { await pg.goto(BASE + '?fresh=1'); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.waitForFunction(() => window.__slice && window.__slice.getState().totalStamps > 0); await pg.waitForTimeout(1200);
+  await pg.keyboard.down('Space'); await until(() => window.__slice.getState().state === 'REWRITING'); await pg.keyboard.up('Space'); await pg.evaluate(() => window.__slice.advance(12000)); await until(() => window.__slice.getState().state === 'NEW'); await pg.mouse.move(960, 300); };
+await fresh();
+while (!(await pg.evaluate(() => window.__slice.getState().colophon.lines[1] > 0.5))) await pg.evaluate(() => window.__slice.advance(200));
+await pg.waitForTimeout(400); await shot('v3f-08-colophon-writing');
+await pg.evaluate(() => { while (!window.__slice.getState().colophon.done) window.__slice.advance(100); window.__slice.advance(3000); }); await pg.waitForTimeout(1500); await shot('v3f-09-colophon-blank-line');
+await pg.keyboard.down('Space'); await until(() => window.__slice.getState().sign.sw > 0.6, 8000); await pg.waitForTimeout(100); await shot('v3f-10-signing'); await until(() => window.__slice.getState().sign.signed, 8000); await pg.keyboard.up('Space');
+await pg.evaluate(() => window.__slice.advance(2600)); await pg.waitForTimeout(300); await shot('v3f-11-ghost-city-25');
+await pg.evaluate(() => window.__slice.advance(3000)); await pg.waitForTimeout(300); await shot('v3f-12-figure-walking');
+await pg.evaluate(() => window.__slice.advance(30000)); await pg.waitForTimeout(600); await shot('v3f-13-ending-a');
+await fresh();
+await pg.evaluate(() => { while (!window.__slice.getState().colophon.done) window.__slice.advance(100); });
+await pg.keyboard.press('z'); await until(() => window.__slice.getState().state === 'OLD'); await pg.waitForTimeout(1200); await shot('v3f-14-ending-b');
 await b.close();
 (await import('node:fs')).rmSync('docs/screenshots/.tmp-old.jpg'); (await import('node:fs')).rmSync('docs/screenshots/.tmp-new.jpg');
