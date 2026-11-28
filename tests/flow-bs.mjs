@@ -17,8 +17,8 @@ console.log('--- 1 before');
 await fresh();
 let s = await S();
 ok(s.state === 'OLD' && s.t === 0 && s.glow < 0.1, 'before: OLD, world dark', { state: s.state, glow: s.glow });
-ok((await pg.textContent('#factOld')) === '城门每日黄昏关闭,守门人点亮三盏灯。', 'DOM old text exact');
-ok((await pg.textContent('#factNew')) === '这座城从来没有城门,黄昏也没有守门人。', 'DOM new text exact');
+ok((await pg.textContent('#factOld')) === '城门每日黄昏关闭，守门人点亮三盏灯。', 'DOM old text exact');
+ok((await pg.textContent('#factNew')) === '这座城从来没有城门，黄昏也没有守门人。', 'DOM new text exact');
 ok(+s.factOld > 0.99 && +s.factNew < 0.01, 'old text visible, new hidden');
 ok(await pg.evaluate(() => document.documentElement.lang === 'zh-CN' && /Noto|Songti|SimSun/.test(getComputedStyle(document.body).fontFamily)), 'CJK font stack and lang zh-CN');
 const fpBefore = await FP();
@@ -226,6 +226,135 @@ await pg.mouse.move(cx, cy); await pg.mouse.down(); await until(() => window.__b
 const rs = []; for (let i = 0; i < 6; i++) { rs.push(await FP()); await pg.waitForTimeout(150); }
 await until(() => window.__bs.getState().state === 'NEW' || window.__bs.getState().state === 'HAUNT', null, 10000); ok(true, 'reduced reconstruction completes quickly (crossfade)');
 await pg.emulateMedia({ reducedMotion: 'no-preference' });
+
+console.log('--- 8b three lamps: act 1 lighting, pen-down inscription, lamps going out');
+await fresh(); await pg.goto(BASE + '?fresh=1');
+const seq = []; for (let i = 0; i < 48; i++) { seq.push((await S()).lampsOn); await pg.waitForTimeout(150); }
+ok(seq[0] === 0, 'act 1: no lamp is lit when the page opens', seq.slice(0, 3));
+ok(seq.includes(1) && seq.includes(2) && seq[seq.length - 1] === 3, 'act 1: lamps become lit one at a time (0, 1, 2, 3 all observed)', seq.join(''));
+ok(seq.every((v, i) => i === 0 || v >= seq[i - 1]) && seq.every((v, i) => i === 0 || v - seq[i - 1] <= 1), 'act 1: the lit count only rises, one lamp per step', seq.join(''));
+s = await S(); ok(s.inscription.count === 0 && !s.inscription.visible, 'inscription is not shown before the pen goes down');
+await pg.mouse.move(cx, cy); await pg.mouse.down();
+await until(() => window.__bs.getState().state === 'RECON');
+const lampSeq = [], insSeen = []; let tmax = 0;
+for (let i = 0; i < 45; i++) { const st = await S(); lampSeq.push(st.lampsOn); insSeen.push(st.inscription.visible); if (st.state === 'NEW') break; await pg.waitForTimeout(120); }
+await pg.mouse.up();
+ok(lampSeq[0] === 3 || lampSeq[0] === 2, 'RECON: starts with the lamps still burning', lampSeq.join(''));
+ok(lampSeq.every((v, i) => i === 0 || v <= lampSeq[i - 1]) && lampSeq.includes(1) && lampSeq[lampSeq.length - 1] === 0, 'RECON: lampsOn falls 3 to 0 and never rises again, one lamp at a time', lampSeq.join(''));
+ok(insSeen.some((v) => v), 'inscription appears at pen-down (the hold completing)');
+s = await S(); ok(s.inscription.count === 1 && s.inscription.text.includes('既已写下，便将如此。') && s.inscription.text.includes('So it is written, so it shall be.'), 'inscription text in both languages', s.inscription);
+await until(() => window.__bs.getState().state === 'NEW', null, 15000);
+await pg.keyboard.press('z'); await until(() => window.__bs.getState().state === 'OLD', null, 15000);
+await pg.mouse.move(cx, cy); await pg.mouse.down(); await until(() => window.__bs.getState().state === 'RECON'); const ins2 = [];
+for (let i = 0; i < 30; i++) { const st = await S(); ins2.push(st.inscription.visible); if (st.state === 'NEW') break; await pg.waitForTimeout(150); }
+await pg.mouse.up(); await until(() => window.__bs.getState().state === 'NEW', null, 15000); s = await S();
+ok(s.inscription.count === 2 && !ins2.some((v) => v), 'second write after Z: the inscription is not shown again (once per page load)', { count: s.inscription.count, ins2 });
+
+console.log('--- 8c candle lag (the cost of the pen) and no drift before the shade');
+const tau = () => pg.evaluate(() => new Promise((res) => { window.__bs.setLight(300, 300, true); setTimeout(() => { const x0 = window.__bs.getState().light.x, t0 = performance.now(); window.__bs.setLight(900, 300); const f = () => { const x = window.__bs.getState().light.x; if (x >= x0 + 0.632 * (900 - x0)) res(performance.now() - t0); else requestAnimationFrame(f); }; f(); }, 1200); }));
+await pg.waitForTimeout(2800);
+s = await S(); ok(s.lag >= 80 && s.lag <= 150, 'NEW: candle lag is 80 to 150 ms', s.lag);
+ok(s.drift === 0 && !s.drifting, 'NEW: no drift yet');
+const tauAfter = await tau();
+await fresh(); const tauBefore = await tau();
+ok(tauAfter - tauBefore > 60 && tauAfter - tauBefore < 170, 'measured: the candle spot trails the pointer 60 to 170 ms more after the pen-down than before it', { before: Math.round(tauBefore), after: Math.round(tauAfter) });
+s = await S(); ok(s.lag === 0, 'OLD before pen-down: no lag');
+
+console.log('--- 8d back of the leaf: lamp 1, lamp 2, drift, regained control, lamp 3, mirrored ink');
+await live(); await pg.waitForTimeout(2800);
+s = await S(); ok(s.state === 'NEW' && s.drift === 0 && s.leaf === 0, 'before H: drift 0, no leaf lamp', { drift: s.drift, leaf: s.leaf });
+await pg.keyboard.press('h'); await until(() => window.__bs.getState().haunt > 0.95, null, 10000);
+await pg.waitForTimeout(3500); s = await S(); ok(s.drift === 0 && s.leaf === 0 && s.lampsOn === 0, 'after H but before the page turn: no drift, no lamp on the back', { drift: s.drift, leaf: s.leaf });
+await pg.keyboard.press('p'); await pg.waitForTimeout(600); s = await S(); ok(s.drift === 0, 'during the turn: no drift');
+await until(() => window.__bs.getState().turns === 1, null, 8000); await pg.waitForTimeout(1500);
+s = await S(); ok(s.leaf === 1 && s.leafLamps[0] >= 0.99 && s.leafLamps[1] === 0, 'P: lamp 1 is lit on the back, lamp 2 is not', { leaf: s.leaf, ll: s.leafLamps });
+ok(s.lampCaption.includes('第一盏。') && s.lampCaption.includes('The first lamp.'), 'lamp 1 caption in both languages', s.lampCaption);
+await pg.waitForTimeout(3000); s = await S(); ok(s.drift === 0 && !s.drifting, 'with only lamp 1 lit: no drift even when idle');
+await pg.evaluate(() => window.__bs.setLight(800, 330)); await pg.waitForTimeout(200); s = await S(); ok(s.leaf === 1, 'a short move (about 70 px) does not light lamp 2 yet', s.leaf);
+await pg.evaluate(() => window.__bs.setLight(1000, 300)); await pg.waitForTimeout(1500);
+s = await S(); ok(s.leaf === 2 && s.leafLamps[1] >= 0.99 && s.leafLamps[2] === 0, 'moving the candle lights lamp 2', { leaf: s.leaf, ll: s.leafLamps });
+ok(s.lampCaption.includes('第二盏。') && s.lampCaption.includes('The second.'), 'lamp 2 caption', s.lampCaption);
+await pg.evaluate(() => window.__bs.setLight(700, 400, true)); await pg.waitForTimeout(700);
+const pos0 = (await S()).light; await pg.waitForTimeout(2200); s = await S();
+ok(s.drift > 0 && s.drifting, 'after lamp 2 and a short idle: the candle starts to drift', { drift: s.drift, drifting: s.drifting });
+ok(Math.hypot(s.light.x - 455, s.light.y - 410) < Math.hypot(pos0.x - 455, pos0.y - 410) - 5, 'the drifting candle moves toward the shade', { from: pos0, to: s.light });
+await pg.evaluate(() => window.__bs.setLight(1050, 250)); await pg.waitForTimeout(500); s = await S();
+ok(!s.drifting && s.light.x > 900, 'pointer move: control returns at once (not drifting, candle follows the pointer)', { drifting: s.drifting, x: s.light.x });
+await pg.waitForTimeout(2500); s = await S(); ok(s.drifting, 'drift resumes after about a second of no input');
+await pg.evaluate(() => window.__bs.setLight(560, 400, true));
+await until(() => window.__bs.getState().ending === 'A', null, 40000);
+s = await S(); ok(s.leaf === 3 && s.ending === 'A', 'the drift reaches the shade: ending A', { leaf: s.leaf, ending: s.ending });
+await pg.waitForTimeout(3500); s = await S();
+ok(s.lampCaption.includes('第三盏，是留给读书人的。') && s.lampCaption.includes('The third is for whoever is reading.'), 'lamp 3 caption in both languages', s.lampCaption);
+ok(s.mirrorInk.visible && s.mirrorInk.text.includes('黄昏，也有守门人。') && s.mirrorInk.text.includes('Dusk has its gatekeeper after all.'), 'mirrored ink line shows through in ending A', s.mirrorInk);
+ok(s.roster === '守门人名册 0 · 纸背的影 1' && s.rosterEn.includes('Gatekeepers on the roll: none. Shades on the back of the leaf: one.'), 'ending A roster is 0 and 1', { r: s.roster, e: s.rosterEn });
+ok(s.leafLamps.every((v) => v >= 0.99) && s.face > 0.99, 'ending A: three lamps on the back and the shade faces the reader', { ll: s.leafLamps, face: s.face });
+ok(await pg.evaluate(() => document.getElementById('factNew').textContent === '这座城从来没有城门，黄昏也没有守门人。'), 'the new line stays, so two contradicting lines coexist on the page');
+
+console.log('--- 8e compare reveal, Z scar, second write');
+await pg.keyboard.down('c'); await pg.waitForTimeout(1200); s = await S();
+ok(s.keeperFacing === 'out' && s.lampsOn === 3 && s.compare, 'hold C: old world, three lamps lit, the keeper turned out of the screen', { f: s.keeperFacing, l: s.lampsOn });
+await pg.keyboard.up('c'); await pg.waitForTimeout(1200); s = await S(); ok(s.keeperFacing === 'right' && !s.compare, 'release C: the keeper faces the way he walks again, new history back', s.keeperFacing);
+await pg.keyboard.press('z'); await until(() => window.__bs.getState().state === 'OLD', null, 15000);
+const zSeq = []; for (let i = 0; i < 48; i++) { zSeq.push((await S()).lampsOn); await pg.waitForTimeout(150); }
+s = await S();
+ok(s.ending === 'B' && s.scar, 'Z: ending B, scar set', { e: s.ending, scar: s.scar });
+ok(s.roster === '守门人名册 1 · 纸背的影 0' && s.rosterEn.includes('Gatekeepers on the roll: one. Shades on the back of the leaf: none.') && s.noteVisible, 'Z: roster reads 1 and 0', { r: s.roster, e: s.rosterEn });
+ok(zSeq[0] <= 1 && zSeq.includes(2) && zSeq[zSeq.length - 1] === 3 && zSeq.every((v, i) => i === 0 || v >= zSeq[i - 1]), 'Z: the gate returns and the lamps light again one by one', zSeq.join(''));
+ok(s.leaf === 0 && s.leafLamps.every((v) => v === 0) && s.drift === 0 && !s.mirrorInk.visible, 'Z: leaf lamps, drift and mirrored ink are cleared');
+for (const [lx, ly] of [[1150, 300], [200, 300]]) {
+  await pg.evaluate(([x, y]) => window.__bs.setLight(x, y, true), [lx, ly]); await pg.waitForTimeout(300); s = await S(); const k = s.keeperShadow;
+  ok(k && k.scar && k.dir === k.candleDir && k.dir === -k.normalDir && k.dir === (lx > 990 ? 1 : -1), `scar: keeper shadow falls toward the candle (candle x ${lx}), reversed from a real shadow`, k);
+}
+await pg.mouse.move(cx, cy); await pg.mouse.down(); await pg.waitForTimeout(1500); await pg.mouse.up();
+await until(() => window.__bs.getState().state === 'NEW', null, 15000); s = await S();
+ok(s.scar, 'scar persists through a second rewrite');
+await pg.waitForTimeout(500); await pg.goto(BASE); await pg.waitForTimeout(600); s = await S();
+ok(s.scar, 'scar survives a page reload', { scar: s.scar, state: s.state });
+await pg.evaluate(() => window.__bs.setLight(1150, 300, true)); await pg.waitForTimeout(300); s = await S(); ok(s.keeperShadow.dir === s.keeperShadow.candleDir, 'scar shadow still reversed after reload');
+await fresh(); s = await S(); ok(!s.scar && s.roster !== '守门人名册 1 · 纸背的影 0', 'fresh=1 clears the scar');
+
+console.log('--- 8f normal old world shadow vs scar, on two candle positions');
+for (const [lx, ly] of [[1150, 300], [200, 300]]) {
+  await fresh(`&t=0&lx=${lx}&ly=${ly}`); await pg.waitForTimeout(200); const n = (await S()).keeperShadow;
+  await fresh(`&t=0&scar=1&lx=${lx}&ly=${ly}`); await pg.waitForTimeout(200); const sc = (await S()).keeperShadow;
+  ok(n && sc && !n.scar && sc.scar && n.dir === -n.candleDir && sc.dir === n.candleDir && sc.dir === -n.dir, `candle x ${lx}: normal shadow falls away, scar shadow falls toward it`, { n, sc });
+}
+
+console.log('--- 8g reduced motion version of the whole story');
+await fresh('&reduced=1'); await pg.waitForTimeout(300);
+const rl = []; for (let i = 0; i < 40; i++) { rl.push(await S()); await pg.waitForTimeout(150); }
+ok(rl.every((x) => x.lamps.every((v) => v === 0 || v === 0.5 || v === 1)), 'reduced: lamps change in steps (0, half, full), no continuous fade', [...new Set(rl.flatMap((x) => x.lamps))]);
+ok(rl[rl.length - 1].lampsOn === 3, 'reduced: three lamps are lit');
+await pg.mouse.move(cx, cy); await pg.mouse.down(); await pg.waitForTimeout(1500); await pg.mouse.up();
+await until(() => window.__bs.getState().state === 'NEW', null, 10000); await pg.waitForTimeout(2800); s = await S();
+ok(s.lag === 0 && s.drift === 0, 'reduced: no candle lag and no drift', { lag: s.lag, drift: s.drift });
+ok(tauAfter > 0 && (await tau()) < 200, 'reduced: the candle follows at the base speed (no extra smoothing)');
+await pg.keyboard.press('h'); await until(() => window.__bs.getState().haunt > 0.95, null, 10000);
+await pg.keyboard.press('p'); await until(() => window.__bs.getState().turns === 1, null, 8000); await pg.waitForTimeout(400);
+s = await S(); ok(s.leaf === 1 && s.leafLamps[0] === 1, 'reduced: lamp 1 on the back', s.leaf);
+await pg.evaluate(() => window.__bs.setLight(200, 300, true)); await pg.evaluate(() => window.__bs.setLight(450, 300)); await pg.waitForTimeout(300);
+await pg.evaluate(() => window.__bs.setLight(200, 300)); await pg.waitForTimeout(300); s = await S();
+ok(s.leaf >= 2 && s.drift === 0, 'reduced: lamp 2 by candle travel, still no drift', { leaf: s.leaf, d: s.drift });
+await pg.evaluate(() => window.__bs.setLight(450, 300)); await pg.waitForTimeout(300); await pg.evaluate(() => window.__bs.setLight(200, 300)); await pg.waitForTimeout(500); s = await S();
+ok(s.ending === 'A' && s.drift === 0 && s.mirrorInk.visible && s.lampCaption.includes('第三盏，是留给读书人的。'), 'reduced: lamp 3 and the mirrored ink arrive by candle travel alone, no drift', { e: s.ending, d: s.drift });
+await pg.waitForTimeout(2500); const ma = await FP(); await pg.waitForTimeout(500); ok(dist(ma, await FP()) < 0.01, 'reduced: ending A is fully static');
+
+console.log('--- 8h 375 px, punctuation, screen reader languages');
+await pg.setViewportSize({ width: 375, height: 667 });
+for (const qs of ['&ending=A', '&ending=B', '&lamps=3', '&t=0.3', '&state=new&haunt=1&anom=1']) {
+  await fresh(qs); await pg.waitForTimeout(300); const sw = await pg.evaluate(() => document.documentElement.scrollWidth); ok(sw <= 375, `375 wide, ${qs}: no horizontal scroll`, sw);
+}
+const zhPunct = async (qs) => { await fresh(qs); await pg.waitForTimeout(500); return pg.evaluate(() => {
+  const bad = []; const re = /[\u3000-\u9fff\uff00-\uffef][,.:;!?()]|[,.:;!?()][\u3000-\u9fff]/;
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (re.test(n.nodeValue)) bad.push(n.nodeValue);
+  document.querySelectorAll('[aria-label],[title]').forEach((e) => { const v = (e.getAttribute('aria-label') || '') + (e.getAttribute('title') || ''); if (re.test(v)) bad.push(v); });
+  if (re.test(document.title)) bad.push(document.title); return bad; }); };
+for (const qs of ['&ending=A', '&ending=B', '&state=new&haunt=1&anom=1']) { const bad = await zhPunct(qs); ok(bad.length === 0, `no ASCII punctuation next to Chinese text in the DOM (${qs})`, bad); }
+await fresh(); await pg.mouse.move(cx, cy);
+await pg.setViewportSize({ width: 1280, height: 720 }); await live(); await pg.waitForTimeout(300); await pg.keyboard.press('h'); await pg.waitForTimeout(3200);
+const sr = await pg.evaluate(() => ({ zh: document.getElementById('srZh').lang, en: document.getElementById('srEn').lang, zt: document.getElementById('srZh').textContent, et: document.getElementById('srEn').textContent }));
+ok(sr.zh === 'zh-CN' && sr.en === 'en' && sr.zt.length > 0 && sr.et.length > 0 && !/[a-zA-Z]{4}/.test(sr.zt) && !/[\u4e00-\u9fff]/.test(sr.et), 'screen reader announcements are split by language (zh-CN and en, no mixing)', sr);
 
 console.log('--- 9 runtime');
 s = await S(); ok(s.frameMs.avg < 40, 'average render time per frame under 40 ms', s.frameMs);

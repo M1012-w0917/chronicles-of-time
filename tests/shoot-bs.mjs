@@ -7,6 +7,8 @@ const shots = {
   'bs-01-before': '?t=0', 'bs-02-pen-down': '?w=0.85', 'bs-03-reconstructing': '?t=0.45&lx=700&ly=330',
   'bs-03a-reconstructing-early': '?t=0.3&lx=700&ly=330', 'bs-03b-reconstructing-late': '?t=0.65&lx=700&ly=330',
   'bs-04-new-world': '?state=new', 'bs-after-first-lit': '?t=0&lit=1', 'bs-compare-after': '?state=new', 'bs-after-haunt': '?state=new&haunt=1&lx=520&ly=330',
+  'bs-06-act1-lamps-lit': '?t=0&lamps=3&lit=1&lx=800&ly=300', 'bs-07-lamps-going-out': '?t=0.2&lx=800&ly=300', 'bs-08-leaf-lamp-1': '?haunt=1&lamps=1&lx=700&ly=330', 'bs-09-leaf-lamp-2': '?haunt=1&lamps=2&lx=620&ly=360',
+  'bs-10-ending-a-mirror-ink': '?ending=A&lx=520&ly=380', 'bs-11-ending-b-scar': '?ending=B&lit=1&lx=1050&ly=300', 'bs-12-compare-reveal': '?state=new&compare=1&lx=800&ly=300',
   'bs-reduced-mid': '?t=0.4&reduced=1', 'bs-anomaly-reduced': '?state=new&haunt=1&reduced=1&lx=700&ly=330&anom=1',
 };
 const only = process.argv[2];
@@ -31,6 +33,12 @@ if (!only || 'bs-05-haunt'.includes(only)) {
   if (st.anomaly !== 1) { console.log('ANOMALY NOT CAPTURED'); process.exitCode = 1; }
 }
 copyFileSync('docs/screenshots/bs-before-world.jpg', 'docs/screenshots/bs-compare-before.jpg');
+pg = await mkPage(375, 812);
+for (const [n, qs] of Object.entries({ 'bs-375-ending-a': '?ending=A&lx=520&ly=380', 'bs-375-ending-b': '?ending=B&lit=1&lx=1050&ly=300' })) {
+  if (only && !n.includes(only)) continue;
+  await pg.goto(BASE + qs); await pg.waitForTimeout(1200);
+  await pg.screenshot({ path: `docs/screenshots/${n}.jpg`, type: 'jpeg', quality: 86, fullPage: true }); console.log(n);
+}
 pg = await mkPage(390, 844);
 for (const [n, qs] of Object.entries({ 'bs-390-first': '?t=0', 'bs-390-world': '?state=new', 'bs-390-haunt': '?state=new&haunt=1&lx=520&ly=330&anom=1' })) {
   if (only && !n.includes(only)) continue;

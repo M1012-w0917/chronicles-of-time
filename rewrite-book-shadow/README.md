@@ -2,16 +2,30 @@
 
 Independent candidate, round 3 (deepened). The puppets are now hand-cut: wobbled cut outlines, pierced holes that let more light through (gate lattice, robe diamonds, lantern pores, leaf holes in the trees), a dark leather rib, and three shadow layers (soft cast away from the candle, sharp contact shadow, body). The light spot bends with the page: the leaf rises toward the spine and curls at the fore-edges, so the spot and the puppets squeeze horizontally there. During the rewrite the gate and the gatekeeper gather toward the spine along the fibres and leave a faint trail that fades by the end. The open book is the stage: an overhead camera on a thread-bound book with a spine band, a thick stacked fore-edge and pressed (debossed) impression marks. Hold the pen down, the candle shines through the leaf, and shadow puppets appear in the paper fibres. In the same camera the gatekeeper dissolves in slivers, the gate opens and slides apart, the wall sinks to boundary stones, and a road and trees grow. The new history can be dwelled in for as long as you like: the shade only comes after 20 s with no input (8 s in reduced motion; moving the candle or pressing a key resets the timer), or when you press H / the Look at the back button. Then an independent shade stays on the back of the leaf. It casts toward the candle (a real shadow falls away) and leans to it, and when the leaf is turned it stays put and raises its lantern, while the same cut outline, mirrored through the paper, emerges from the back of the turning leaf and returns.
 
-One deliberate misalignment: once per haunt session, the first time the candle travels about 260 canvas px after the shade is out, the shade answers the wrong way for 1.5 s (it casts and leans away from the candle, a dashed pencil line shows where it should have leaned, and a caption reads 影子答错了方向 / The shade answers the wrong way), then returns to the normal rule. In reduced motion this is one static reversed cast for the same 1.5 s, no movement.
+One deliberate misalignment: once per haunt session, the first time the candle travels about 260 canvas px after the shade is out, the shade answers the wrong way for 1.5 s (it casts and leans away from the candle, a dashed pencil line shows where it should have leaned, and a caption reads 影子答错了方向。 / The shade answers the wrong way), then returns to the normal rule. In reduced motion this is one static reversed cast for the same 1.5 s, no movement.
 
-Facts (same text as V5): 城门每日黄昏关闭,守门人点亮三盏灯。 / 这座城从来没有城门,黄昏也没有守门人。
+Facts: 城门每日黄昏关闭，守门人点亮三盏灯。 / 这座城从来没有城门，黄昏也没有守门人。 (English: Every dusk the city gate was shut, and the gatekeeper lit three lamps. / This city never had a gate, and dusk never had a gatekeeper.)
+
+## Script: 《三盏灯》 (the three lamps)
+Book rule: light passes through the paper, the book only governs the words. Cost: the candle stops obeying.
+1. Old world: three pierced lanterns hang on the right wall. The keeper walks the wall and lights them one by one (arrivals at 1.2 s, 2.9 s, 4.6 s after load or after a revert).
+2. Pen-down: the inscription 既已写下，便将如此。 / So it is written, so it shall be. is shown once per page load (2.8 s, static in reduced motion). The lamps go out one by one (smoke wisp unless reduced) before t 0.45 while the keeper slivers slide toward the spine.
+3. New world: the candle lags. Time constant 140 ms before the pen, 250 ms after (extra lag 110 ms, eased in over about 2 s, `getState().lag`). Reduced motion: no lag. Most players will not notice.
+4. H or 20 s idle: the shade, the roster (守门人名册 0 · 纸背的影 1) and the wrong-way answer (260 px, 1.5 s) as before.
+5. P: after the leaf has turned, lamp 1 lights on the back and its warmth falls on the empty gate place (caption 第一盏。). Move the candle 200 px (`LAMP_MOVE`) and lamp 2 lights (第二盏。).
+6. After lamp 2 the shade turns to face front and raises its lamp. The candle drifts toward the shade at 28 px/s (times drift strength 0..1, which ramps over 3 s). Any pointer or arrow input returns control at once, and the drift resumes after 1.2 s without input. Within 70 px of the shade, lamp 3 lights with 第三盏，是留给读书人的。 and the mirrored ink 黄昏，也有守门人。 / Dusk has its gatekeeper after all. fades in under the new sentence (canvas text with scale(-1,1), alpha 0.3). The roster stays 0 · 1 (ending A). The drift never starts before H, before the page turn or before lamp 2.
+- Hold C: old world, all lamps lit, the keeper turns to face outside the screen (`keeperFacing: 'out'`). Release returns.
+- Z (ending B): the gate returns and the keeper lights the lamps again. Scar: the roster reads 守门人名册 1 · 纸背的影 0 and the keeper's wall shadow is a long dark shape that always lies on the side TOWARD the candle (`keeperShadow.dir` equals `candleDir`, recomputed every frame). In the normal old world the keeper's wall shadow falls away from the candle (`dir` equals `normalDir`, minus `candleDir`), so the scar is a visibly wrong, reversed shadow. It stays for the whole session (localStorage `bs.scar`; `fresh=1` clears it) and on later rewrites. Z also resets the leaf lamps and the page turn count.
+- Reduced motion: lamps change in steps (0, half, full), keeper stays at the third lamp, no lag, no drift (lamp 2 then lamp 3 light after 200 px of candle travel each), mirrored ink static, inscription static.
+- `getState()` adds: lamps, lampsOn, leaf, leafLamps, drift, drifting, lag, ending ('A', 'B' or ''), scar, roster, rosterEn, lampCaption, mirrorInk, keeperFacing, keeperShadow, inscription. Setters: `forceLamps`, `forceLeaf`, `forceEnding`; URL params `lamps=N` (old lamps, or leaf lamps with a haunt), `ending=A|B`, `scar=1`.
+- Choices the script left open: lantern positions x 840, 930, 1020; keeper stands 30 px left of the lantern; the keeper's final place moved from x 790 to 990 (the pixel probe follows it).
 
 ## Run
 ```
 python3 -m http.server 8000
 # open http://localhost:8000/rewrite-book-shadow/index.html
 ```
-Static, no build. Query params for stills: `t=0..1`, `state=new`, `haunt=0..1`, `compare=1`, `reduced=1`, `fresh=1`, `w=0..1`, `lit=1`, `lx`/`ly` (candle), `flip=0..1`, `anom=1` (freeze the anomaly).
+Static, no build. Query params for stills (also `lamps`, `ending`, `scar`, see above): `t=0..1`, `state=new`, `haunt=0..1`, `compare=1`, `reduced=1`, `fresh=1`, `w=0..1`, `lit=1`, `lx`/`ly` (candle), `flip=0..1`, `anom=1` (freeze the anomaly).
 
 ## Controls
 - Hold the fact line with the pointer, or Space / Enter on the focused line, for about 1.2 s. Releasing early cancels.
@@ -34,6 +48,12 @@ The fact line, hold bar and caption sit in a strip on the right page under the p
 - Page-curl warp is a horizontal squeeze model, not a physical paper simulation. The shade and its echo are not warped. The shade rests at x 455, clear of the left-page trees. Impression marks fade to about 12% behind the puppet band. Key auto-repeat moves the candle but does not count toward the anomaly threshold (deliberate key presses and pointer moves do).
 - Frame cost was measured only in headless software rendering (about 14 to 30 ms average).
 - Same-composition compare pair: `bs-compare-before` uses `lit=1` to light the old world, because the real first screen is dark by design. `bs-before-*` are shots of the old code at 2be68e1.
+
+## Known issues
+- Choice: "the keeper shadow points opposite to the candle" is read as opposite to how a real shadow behaves. Normal shadows fall away from the candle (checked in `paint.js` `put()`: the cast offset is `(x - candle.x) * 0.04`), so the scar shadow falls toward the candle. `getState().keeperShadow` is exposed in every state (`scar` flag, `dir`, `normalDir`, `candleDir`).
+- The candle drift may look like a bug to some players before they notice the caption. Pointer input always takes control back.
+- Lamp lit glow is additive and dimmed by page darkness; at 1600 px lanterns are about 40 px wide and untested on a real device.
+- Lamp-back lantern silhouettes and the keeper's turned face are simple drawn shapes.
 
 ## Assets
 All procedural canvas drawing. No third-party images, fonts or audio. Outlines, holes and shadows are drawn from hash-seeded code, nothing is traced or imported.

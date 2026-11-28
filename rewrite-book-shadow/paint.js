@@ -201,10 +201,14 @@
         const h = [[0, -40, 3, 3]]; for (let i = -3; i <= 3; i++) h.push([i * 20, -14, 4, 4]); h.push([-14, -28, 3.4, 3.4], [14, -28, 3.4, 3.4]); punch(q, h, 63);
       });
     },
-    lamp() {
-      return sprite('lamp', 34, 56, 17, 8, (q) => {
-        cut(q, [[-8, 0], [8, 0], [11, 12], [8, 26], [-8, 26], [-11, 12]], 71, 0.7); body(q, COL.ochre, COL.dark, 1.8);
-        punch(q, [[0, 13, 3.5, 6], [-6, 5, 1.1, 1.1], [6, 5, 1.1, 1.1], [-6, 21, 1.1, 1.1], [6, 21, 1.1, 1.1]], 73);
+    lantern(lit) { // pierced hood lantern that hangs from the wall top; the holes are large so it still reads at 1600 px
+      return sprite('lan' + (lit ? 1 : 0), 64, 96, 32, 12, (q) => {
+        q.strokeStyle = COL.dark; q.lineWidth = 1.8; q.beginPath(); q.moveTo(0, -10); q.lineTo(0, 6); q.stroke();
+        cut(q, [[-10, 6], [10, 6], [16, 16], [-16, 16]], 71, 0.6); body(q, COL.teal, COL.dark, 1.8);
+        cut(q, [[-16, 16], [16, 16], [19, 32], [16, 48], [-16, 48], [-19, 32]], 72, 0.7); body(q, lit ? '#ffd36a' : '#8f3a24', COL.dark, 2);
+        cut(q, [[-16, 48], [16, 48], [11, 55], [-11, 55]], 73, 0.5); body(q, COL.teal, COL.dark, 1.6);
+        q.strokeStyle = COL.dark; q.lineWidth = 1.6; q.beginPath(); q.moveTo(0, 55); q.lineTo(0, 68); q.stroke();
+        punch(q, [[0, 32, 7, 12, 'd'], [-12, 32, 3, 9], [12, 32, 3, 9], [-8, 21, 2.2, 2.2], [8, 21, 2.2, 2.2], [0, 21, 2.2, 2.2], [-8, 43, 2.2, 2.2], [8, 43, 2.2, 2.2], [0, 43, 2.2, 2.2]], 74);
       });
     },
   };
@@ -224,6 +228,9 @@
   const hill = (g, pts, fill, seed) => { cut(g, pts, seed, 3); g.fillStyle = fill; g.fill(); g.strokeStyle = COL.dark; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke(); };
   const gather = (x, y, k) => { const dx = (SPINE - x) * k; return [x + dx, y - Math.abs(dx) * SLOPE]; }; // slide toward the spine along slanted fibres
   let lastTrail = 0;
+  const LAMP_X = C.LAMP_X;
+  let LS = { lamps: [1, 1, 1], smoke: [0, 0, 0], kx: C.KX, arm: 0, turn: 0, scar: false }; // lamp and keeper state for this frame
+  let keeperShadow = null;
 
   function world(g, td, time) {
     const sway = time ? Math.sin(time * 1.3) * 0.012 : 0;
@@ -244,6 +251,16 @@
       for (let r = 0; r * 22 < wh; r++) { const y = GY - wh + r * 22; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); for (let x = x0 + (r % 2) * 30; x < x1; x += 60) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, Math.min(y + 22, GY)); g.stroke(); } }
       if (wall < 0.9) for (let x = x0 + 10; x < x1 - 20; x += 44) { al(g, 1 - wall); g.fillStyle = COL.ochre; g.fillRect(x, GY - wh - 14, 26, 14); g.strokeRect(x, GY - wh - 14, 26, 14); }
     });
+    // three pierced lanterns hang from the right wall; lit ones glow, they are put out one by one while the wall sinks
+    {
+      const la = 1 - span(td, 0.3, 0.6), top = GY - wh + 18;
+      if (la > 0.01) LAMP_X.forEach((x, i) => {
+        const lit = LS.lamps[i];
+        al(g, la); put(g, gateSprite.lantern(false), x, top, { cast: true });
+        if (lit > 0.01) { al(g, la * lit); put(g, gateSprite.lantern(true), x, top, { cast: false }); }
+        if (LS.smoke[i] > 0.02) { g.save(); g.globalAlpha = A * la * LS.smoke[i] * 0.55; g.strokeStyle = '#4a3a30'; g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); for (let k = 0; k <= 12; k++) { const yy = top - 12 - k * 5, xx = x + Math.sin(k * 0.8 + time * 2 + i) * (2 + k * 0.7); k ? g.lineTo(xx, yy) : g.moveTo(xx, yy); } g.stroke(); g.restore(); }
+      });
+    }
     // gate: doors open, then the whole cut-out gathers toward the spine along the fibres and thins away
     const roof = span(td, 0.04, 0.4), open = span(td, 0.0, 0.26), gat = span(td, 0.12, 0.6), pa = 1 - span(td, 0.34, 0.62);
     if (pa > 0.001) {
@@ -254,12 +271,6 @@
       if (open < 0.98) { al(g, pa * (1 - open * 0.6)); const d = gateSprite.door(dw); at(d, 584 + dw / 2, GY); at(d, 696 - dw / 2, GY); }
       al(g, pa); at(gateSprite.lintel(), 640, GY - 168);
       al(g, pa * (1 - roof)); at(gateSprite.roof(), 640, GY - 190 - roof * 70);
-      for (let i = 0; i < 3; i++) {
-        const k = span(td, 0.02 + i * 0.05, 0.3 + i * 0.05), lx = 600 + i * 40 + (hash(i, 50) - 0.5) * k * 60, ly = GY - 150 - k * 90;
-        const p0 = gather(lx, GY - 168, gat), p1 = gather(lx, ly, gat);
-        al(g, pa * (1 - k)); g.strokeStyle = COL.dark; g.lineWidth = 1.5; g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke();
-        put(g, gateSprite.lamp(), p1[0], p1[1], { sx });
-      }
     }
     // trees grow in staggered
     [[200, 0.5], [350, 0.56], [930, 0.5], [1040, 0.58], [1100, 0.64]].forEach(([x, a], i) => {
@@ -267,8 +278,12 @@
       const s = 0.4 + 0.6 * k; put(g, treeSprite(i), x, GY + 8, { sx: s, sy: s, rot: sway * (i % 2 ? 1 : -1) });
     });
     // the gatekeeper dissolves in vertical slivers that slide toward the spine along the fibres
-    const kx = 790, N = 9, sw = 12, ks = keeperSprite(false, 0);
-    if (td < 0.62) for (let i = 0; i < N; i++) {
+    const kx = LS.kx, N = 9, sw = 12, arm = Math.max(LS.arm, 0.8 * LS.turn), ks = keeperSprite(false, arm);
+    if (LS.scar && keeperShadow && td < 0.62) { const sh = keeperSprite(true, 0); al(g, 0.55 * (1 - span(td, 0.1, 0.5))); put(g, sh, keeperShadow.x, GY + 2, { rot: keeperShadow.dir * 0.34, sy: 0.92, cast: false }); al(g, 1); }
+    if (td < 0.1) {
+      al(g, 1); put(g, ks, kx, GY + 2, { sx: 1 - 0.45 * LS.turn });
+      if (LS.turn > 0.02) { g.save(); g.globalAlpha = A * LS.turn; g.fillStyle = COL.dark; [[-3, -93], [8, -93]].forEach(([ex, ey]) => { g.beginPath(); g.ellipse(kx + ex, GY + 2 + ey, 1.8, 2.8, 0, 0, 7); g.fill(); }); g.beginPath(); g.moveTo(kx, GY + 2 - 85); g.lineTo(kx + 5, GY + 2 - 85); g.stroke(); g.restore(); }
+    } else for (let i = 0; i < N; i++) {
       const s = span(td, 0.1 + hash(i, 60) * 0.1, 0.42 + hash(i, 61) * 0.12); if (s >= 1) continue;
       const lx0 = -54 + i * (sw + 3), sxs = ks.ax + lx0, w3 = sw + 3;
       if (sxs + w3 <= 0 || sxs >= ks.bw) continue;
@@ -281,7 +296,7 @@
     lastTrail = (A === 1 ? 1 : 0) * span(td, 0.1, 0.4) * (1 - span(td, 0.78, 1));
     if (lastTrail > 0.01) {
       g.save(); g.lineCap = 'round'; g.strokeStyle = COL.dark; g.lineWidth = 1.6;
-      [[790, GY - 46, 1], [566, GY - 120, 1], [714, GY - 120, 1], [590, GY - 168, 0.7], [690, GY - 168, 0.7]].forEach(([x0, y0, wt], si) => {
+      [[kx, GY - 46, 1], [566, GY - 120, 1], [714, GY - 120, 1], [590, GY - 168, 0.7], [690, GY - 168, 0.7]].forEach(([x0, y0, wt], si) => {
         const sg2 = x0 < SPINE ? 1 : -1;
         for (let j = 0; j < 10; j++) {
           const u = (j + 0.5) / 10, x = x0 + (SPINE - x0) * u * 0.92, y = y0 - Math.abs(x - x0) * SLOPE + (hash(j + si * 10, 80) - 0.5) * 12;
@@ -295,21 +310,22 @@
   }
 
   // ---- the shade on the back of the paper: unlit by the candle, mirrored, casts toward the light ----
-  function shade(g, h, light, flip, time, reduced, ak) {
+  function shade(g, h, light, flip, time, reduced, ak, face) {
     if (h <= 0.002) return null;
     const v = C.shadeVector(SHADE.x, SHADE.y - 70, light.x, light.y), f = 1 - 2 * ak; // the anomaly flips the response
     const lean = reduced ? 0 : clamp(v.x * f, -1, 1) * 0.16 * h;
-    const arm = flip > 0 ? Math.sin(Math.min(1, flip) * Math.PI) : 0; // raises its lantern when the leaf is turned
-    const d = 34 * h, sp = keeperSprite(true, arm);
+    face = face || 0;
+    const arm = Math.max(flip > 0 ? Math.sin(Math.min(1, flip) * Math.PI) : 0, face); // raises its lantern when the leaf is turned, and holds it out to the reader once it has turned to face front
+    const fsx = 1 - 0.4 * face, d = 34 * h, sp = keeperSprite(true, arm);
     const sl = shadeL.getContext('2d'); sl.clearRect(0, 0, W, H);
     for (let k = 5; k >= 1; k--) { sl.globalAlpha = 0.07 * h * (6 - k) / 5; put(sl, sp, SHADE.x + v.x * f * d * k * 0.45, SHADE.y + v.y * f * d * k * 0.2, { flip: true, rot: lean, cast: false }); }
-    sl.globalAlpha = 0.72 * h; put(sl, sp, SHADE.x, SHADE.y, { flip: true, rot: lean + (reduced ? 0 : Math.sin(time * 1.1) * 0.01), cast: false });
+    sl.globalAlpha = 0.72 * h; put(sl, sp, SHADE.x, SHADE.y, { flip: true, sx: fsx, rot: lean + (reduced ? 0 : Math.sin(time * 1.1) * 0.01), cast: false });
     // the same cut outline continues from the back of the turning leaf: mirrored across the spine, squeezed with the leaf
     let echo = null;
     const ea = flip > 0.5 ? Math.sin(Math.PI * (2 * flip - 1)) : 0, k2 = reduced ? 1 : Math.abs(Math.cos(Math.PI * flip));
     if (ea > 0.001) {
       const xm = 2 * SPINE - SHADE.x;
-      sl.save(); sl.translate(SPINE, 0); sl.scale(k2, 1); sl.translate(-SPINE, 0); sl.globalAlpha = 0.72 * h * ea; put(sl, sp, xm, SHADE.y, { flip: false, rot: -lean, cast: false }); sl.restore();
+      sl.save(); sl.translate(SPINE, 0); sl.scale(k2, 1); sl.translate(-SPINE, 0); sl.globalAlpha = 0.72 * h * ea; put(sl, sp, xm, SHADE.y, { flip: false, sx: fsx, rot: -lean, cast: false }); sl.restore();
       echo = { x0: SPINE + (xm + KB.x0 - SPINE) * k2, x1: SPINE + (xm + KB.x1 - SPINE) * k2, y0: SHADE.y + KB.y0, y1: SHADE.y + KB.y1, k: k2, alpha: ea };
     }
     g.save(); g.globalCompositeOperation = 'multiply'; g.filter = 'blur(0.8px)'; g.drawImage(shadeL, 100, 150, 1080, 360, 100, 150, 1080, 360); g.restore(); g.filter = 'none'; g.globalAlpha = 1;
@@ -318,7 +334,8 @@
       const y0 = SHADE.y - 70, x1 = SHADE.x + v.x * 110, y1 = y0 + v.y * 110;
       g.beginPath(); g.moveTo(SHADE.x, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(x1, y1, 7, 0, 7); g.stroke(); g.restore();
     }
-    return { x: SHADE.x, y: SHADE.y, toward: v, lean, arm, castX: v.x * f * d, castY: v.y * f * d * 0.2, anomK: ak, bounds: { x0: SHADE.x - KB.x1, x1: SHADE.x - KB.x0, y0: SHADE.y + KB.y0, y1: SHADE.y + KB.y1 }, echo };
+    const upq = Math.round(clamp(arm) * 20) / 20, lampX = SHADE.x - (32 + 6 * upq) * fsx, lampY = SHADE.y - 38 - 56 * upq + 9;
+    return { lampX, lampY, face, x: SHADE.x, y: SHADE.y, toward: v, lean, arm, castX: v.x * f * d, castY: v.y * f * d * 0.2, anomK: ak, bounds: { x0: SHADE.x - KB.x1, x1: SHADE.x - KB.x0, y0: SHADE.y + KB.y0, y1: SHADE.y + KB.y1 }, echo };
   }
 
   function inkBlots(g, a, y) {
@@ -352,6 +369,10 @@
   const aPuppet = (x) => 1 - 0.18 * GW(x - SPINE, 40);
   const aGlow = (x) => clamp(0.75 + 0.25 * GW(Math.abs(x - SPINE) - 70, 34) - 0.3 * GW(x - SPINE, 24));
 
+  const MIRROR_ZH = '黄昏，也有守门人。', MIRROR_EN = 'Dusk has its gatekeeper after all.';
+  function lampGlow(g, x, y, r, a) { // warm additive bloom
+    g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,200,100,' + clamp(a).toFixed(3) + ')'); gr.addColorStop(0.35, 'rgba(255,160,60,' + clamp(a * 0.45).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.restore();
+  }
   const shadeL = mk(W, H), P = mk(W, H), M = mk(W, H), WL = mk(W, H), GL = mk(W, H), snap = mk(W, H);
   const pg = P.getContext('2d'), mg = M.getContext('2d'), wg = WL.getContext('2d'), gl = GL.getContext('2d'), sg = snap.getContext('2d');
   let rodShade = null, rodWarp = null;
@@ -359,6 +380,8 @@
   // s: {td, time, glow, light:{x,y}, w, t, haunt, flip, reduced, anomK}
   function draw(g, s) {
     LP = s.light;
+    LS = { lamps: s.lamps || [1, 1, 1], smoke: s.smoke || [0, 0, 0], kx: s.kx || C.KX, arm: s.arm || 0, turn: s.turn || 0, scar: !!s.scar };
+    { const cd = LP.x >= LS.kx ? 1 : -1, dir = LS.scar ? cd : -cd; keeperShadow = { dir, candleDir: cd, normalDir: -cd, x: LS.kx + dir * 34 }; } // a normal wall shadow falls away from the candle (dir = -candleDir). The scar reverses it: the shadow lies toward the candle, re-read from the light every frame
     g.clearRect(0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     g.drawImage(book, 0, 0);
     const fl = s.reduced ? 0 : 0.04 * Math.sin(s.time * 7.3) + 0.03 * Math.sin(s.time * 3.1);
@@ -396,13 +419,38 @@
         g.fillStyle = 'rgba(30,18,6,0.35)'; g.fillRect(x0 + wdt * k, PAGE.y0, 6, PAGE.y1 - PAGE.y0);
       }
     }
-    rodShade = shade(g, s.haunt, s.light, s.flip, s.time, s.reduced, s.anomK || 0);
+    // lit lanterns: the only warm light besides the candle, dimmed by the dark of an unlit page
+    const lg = clamp(0.12 + 0.88 * s.glow), la = 1 - span(s.td, 0.3, 0.6), wh0 = 110 * (1 - span(s.td, 0.18, 0.62)) + 9;
+    if (la > 0.01) LAMP_X.forEach((x, i) => { const v = LS.lamps[i] * la * lg; if (v > 0.01) lampGlow(g, POS[x], GY - wh0 + 18 + 32, 70, 0.5 * v * (s.reduced ? 1 : 1 + 0.06 * Math.sin(s.time * 6 + i))); });
+    rodShade = shade(g, s.haunt, s.light, s.flip, s.time, s.reduced, s.anomK || 0, s.face || 0);
+    // back of the leaf: lamps 1 and 2 light up one at a time, their warmth falls through the paper onto the empty place where the gate stood
+    const bl = s.bl || [0, 0, 0], hv = s.haunt;
+    if (hv > 0.01 && (bl[0] > 0 || bl[1] > 0)) {
+      const door = clamp(bl[0] * 0.6 + bl[1] * 0.4) * hv;
+      g.save(); g.globalCompositeOperation = 'lighter'; const dg = g.createLinearGradient(0, GY - 170, 0, GY); dg.addColorStop(0, 'rgba(255,170,70,0)'); dg.addColorStop(0.5, 'rgba(255,170,70,' + (0.2 * door).toFixed(3) + ')'); dg.addColorStop(1, 'rgba(255,190,90,' + (0.28 * door).toFixed(3) + ')'); g.fillStyle = dg; g.fillRect(POS[606], GY - 170, POS[674] - POS[606], 170); g.restore();
+      [[610, 0], [670, 1]].forEach(([x, i]) => {
+        const b = bl[i] * hv; if (b < 0.01) return;
+        g.save(); g.globalAlpha = 0.5 * b; g.globalCompositeOperation = 'multiply'; put(g, gateSprite.lantern(true), POS[x], GY - 140, { flip: true, cast: false }); g.restore();
+        lampGlow(g, POS[x], GY - 110, 95, 0.62 * b * (s.reduced ? 1 : 1 + 0.07 * Math.sin(s.time * 5 + i * 2)));
+      });
+    }
+    if (rodShade) { // third lamp, held toward the reader; the shade's eyes open as it faces front
+      const f3 = (s.bl ? bl[2] : 0) * hv;
+      if (f3 > 0.01) lampGlow(g, rodShade.lampX, rodShade.lampY, 130, 0.85 * f3 * (s.reduced ? 1 : 1 + 0.06 * Math.sin(s.time * 4.5)));
+      if (rodShade.face > 0.9) { g.save(); g.fillStyle = 'rgba(255,226,150,' + (0.7 * hv).toFixed(2) + ')'; [-4, 6].forEach((ex) => { g.beginPath(); g.ellipse(SHADE.x + ex, SHADE.y - 93, 1.7, 2.6, 0, 0, 7); g.fill(); }); g.restore(); }
+    }
+    // mirrored ink, seen through the paper below the new sentence
+    if ((s.mirror || 0) * hv > 0.01) {
+      g.save(); g.globalAlpha = 0.3 * s.mirror * hv; g.fillStyle = '#2a1c14'; g.filter = 'blur(0.5px)'; g.translate(PAGE.x1 - 42, 608); g.scale(-1, 1); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+      g.font = '600 16px "Noto Serif CJK SC","Source Han Serif SC","Songti SC","SimSun",serif'; g.fillText(MIRROR_ZH, 0, 0); const zw = g.measureText(MIRROR_ZH).width;
+      g.font = 'italic 14px Georgia,"Times New Roman",serif'; g.fillText(MIRROR_EN, zw + 12, 0); g.restore(); g.filter = 'none';
+    }
     rodWarp = { spine: wsc(SPINE), mid: wsc(900), spot: wsc(lx), edge: wsc(PAGE.x1 - 18) };
-    return { shade: rodShade, warp: rodWarp, trail: lastTrail };
+    return { shade: rodShade, warp: rodWarp, trail: lastTrail, keeperShadow, mirror: { zh: MIRROR_ZH, en: MIRROR_EN } };
   }
 
   // canvas positions (after the page curl) of one pierced robe hole and one solid robe spot on the gatekeeper at t=0
-  const probe = () => ({ hole: { x: POS[790], y: GY + 2 - 62 }, body: { x: POS[796], y: GY + 2 - 55.75 } });
+  const probe = () => ({ hole: { x: POS[C.KX], y: GY + 2 - 62 }, body: { x: POS[C.KX + 6], y: GY + 2 - 55.75 } });
 
   window.BSPaint = { W, H, mk, draw, PAGE, SPINE, SHADE, KB, probe, lastShade: () => rodShade };
 })();

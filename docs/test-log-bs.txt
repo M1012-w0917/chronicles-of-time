@@ -121,8 +121,78 @@ PASS reduced: frozen mid-state has no sway or flicker
 PASS reduced: shade does not lean
 PASS prefers-reduced-motion media query turns reduced on
 PASS reduced reconstruction completes quickly (crossfade)
+--- 8b three lamps: act 1 lighting, pen-down inscription, lamps going out
+PASS act 1: no lamp is lit when the page opens
+PASS act 1: lamps become lit one at a time (0, 1, 2, 3 all observed)
+PASS act 1: the lit count only rises, one lamp per step
+PASS inscription is not shown before the pen goes down
+PASS RECON: starts with the lamps still burning
+PASS RECON: lampsOn falls 3 to 0 and never rises again, one lamp at a time
+PASS inscription appears at pen-down (the hold completing)
+PASS inscription text in both languages
+PASS second write after Z: the inscription is not shown again (once per page load)
+--- 8c candle lag (the cost of the pen) and no drift before the shade
+PASS NEW: candle lag is 80 to 150 ms
+PASS NEW: no drift yet
+PASS measured: the candle spot trails the pointer 60 to 170 ms more after the pen-down than before it
+PASS OLD before pen-down: no lag
+--- 8d back of the leaf: lamp 1, lamp 2, drift, regained control, lamp 3, mirrored ink
+PASS before H: drift 0, no leaf lamp
+PASS after H but before the page turn: no drift, no lamp on the back
+PASS during the turn: no drift
+PASS P: lamp 1 is lit on the back, lamp 2 is not
+PASS lamp 1 caption in both languages
+PASS with only lamp 1 lit: no drift even when idle
+PASS a short move (about 70 px) does not light lamp 2 yet
+PASS moving the candle lights lamp 2
+PASS lamp 2 caption
+PASS after lamp 2 and a short idle: the candle starts to drift
+PASS the drifting candle moves toward the shade
+PASS pointer move: control returns at once (not drifting, candle follows the pointer)
+PASS drift resumes after about a second of no input
+PASS the drift reaches the shade: ending A
+PASS lamp 3 caption in both languages
+PASS mirrored ink line shows through in ending A
+PASS ending A roster is 0 and 1
+PASS ending A: three lamps on the back and the shade faces the reader
+PASS the new line stays, so two contradicting lines coexist on the page
+--- 8e compare reveal, Z scar, second write
+PASS hold C: old world, three lamps lit, the keeper turned out of the screen
+PASS release C: the keeper faces the way he walks again, new history back
+PASS Z: ending B, scar set
+PASS Z: roster reads 1 and 0
+PASS Z: the gate returns and the lamps light again one by one
+PASS Z: leaf lamps, drift and mirrored ink are cleared
+PASS scar: keeper shadow falls toward the candle (candle x 1150), reversed from a real shadow
+PASS scar: keeper shadow falls toward the candle (candle x 200), reversed from a real shadow
+PASS scar persists through a second rewrite
+PASS scar survives a page reload
+PASS scar shadow still reversed after reload
+PASS fresh=1 clears the scar
+--- 8f normal old world shadow vs scar, on two candle positions
+PASS candle x 1150: normal shadow falls away, scar shadow falls toward it
+PASS candle x 200: normal shadow falls away, scar shadow falls toward it
+--- 8g reduced motion version of the whole story
+PASS reduced: lamps change in steps (0, half, full), no continuous fade
+PASS reduced: three lamps are lit
+PASS reduced: no candle lag and no drift
+PASS reduced: the candle follows at the base speed (no extra smoothing)
+PASS reduced: lamp 1 on the back
+PASS reduced: lamp 2 by candle travel, still no drift
+PASS reduced: lamp 3 and the mirrored ink arrive by candle travel alone, no drift
+PASS reduced: ending A is fully static
+--- 8h 375 px, punctuation, screen reader languages
+PASS 375 wide, &ending=A: no horizontal scroll
+PASS 375 wide, &ending=B: no horizontal scroll
+PASS 375 wide, &lamps=3: no horizontal scroll
+PASS 375 wide, &t=0.3: no horizontal scroll
+PASS 375 wide, &state=new&haunt=1&anom=1: no horizontal scroll
+PASS no ASCII punctuation next to Chinese text in the DOM (&ending=A)
+PASS no ASCII punctuation next to Chinese text in the DOM (&ending=B)
+PASS no ASCII punctuation next to Chinese text in the DOM (&state=new&haunt=1&anom=1)
+PASS screen reader announcements are split by language (zh-CN and en, no mixing)
 --- 9 runtime
 PASS average render time per frame under 40 ms
 PASS no console or page errors
 
-RESULT 113 passed, 0 failed
+RESULT 176 passed, 0 failed
