@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rewrite Reality V2 · Ashmere diorama</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="frame">
+  <div id="stage">
+    <div id="cam"><div id="world"></div></div>
+  </div>
+  <div class="lamp" aria-hidden="true"></div>
+  <div class="tilt top" aria-hidden="true"></div>
+  <div class="tilt bot" aria-hidden="true"></div>
+  <div class="vig" aria-hidden="true"></div>
+</div>
+
+<header id="head">
+  <b>Ashmere, on the table</b>
+  <span>Drag to orbit · wheel to zoom</span>
+</header>
+
+<div id="inscr" aria-live="polite" style="display:none"></div>
+
+<section id="dock" data-state="OLD" data-echo="false">
+  <div class="fact" aria-live="polite">
+    <p class="zh" id="factZh" lang="zh">永昌四十二年春，史官沈砚率三十二人至灰堡，筑城，立册。</p>
+    <p class="en" id="factEn">In the spring of Yongchang 42, the archivist Shen Yan led thirty-two people to Ashmere. They raised the city and began its roll.</p>
+  </div>
+  <div class="ctl">
+    <button id="penBtn" type="button">Hold to rewrite <kbd>Space</kbd></button>
+    <button id="undoBtn" type="button">Undo <kbd>Z</kbd></button>
+    <button id="compareBtn" type="button" aria-pressed="false">Compare (hold) <kbd>C</kbd></button>
+    <label class="scrubL">old <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="old to new world"> new</label>
+    <button id="reduceBtn" type="button" aria-pressed="false">Reduced motion</button>
+  </div>
+  <div class="echo" id="echo">
+    <div><span class="zh" lang="zh">他记得三十二个名字，一个不少。</span><span class="en">Margin note: “He remembers thirty-two names. None is missing.”</span></div>
+    <div class="last"><span class="zh" lang="zh">其一，执笔者。</span><span class="en">One of them holds the pen.</span></div>
+  </div>
+  <div class="echo2" id="echo2">
+    <div><span class="zh" lang="zh">多了一人。</span><span class="en">Margin note: “One too many.”</span></div>
+  </div>
+  <div class="status" id="status"><span class="zh" id="statusZh" lang="zh">旧城在页上。按住落笔，改写这一句。</span> <span class="en" id="statusEn">The old city stands on the page. Hold to rewrite the line.</span></div>
+</section>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
