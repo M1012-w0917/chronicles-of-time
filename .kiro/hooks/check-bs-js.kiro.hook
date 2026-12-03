@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Syntax check Book+Shadow scripts",
+  "description": "When a script in rewrite-book-shadow/ is saved, run node --check on core.js, paint.js and app.js.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["rewrite-book-shadow/*.js"]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "for f in rewrite-book-shadow/*.js; do node --check \"$f\" || exit 1; done; echo 'book-shadow: syntax ok'"
+  }
+}
